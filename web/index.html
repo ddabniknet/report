@@ -5,132 +5,166 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Сигнали – Община Долни Дъбник | Д.Дъбник.НЕТ</title>
   <meta name="description" content="Подайте сигнал за проблем в Община Долни Дъбник – дупки, осветление, отпадъци, ВиК и други. Следете решаването му на картата.">
-  <meta name="theme-color" content="#0f2028">
+  <meta name="theme-color" content="#13221B">
   <meta property="og:title" content="Сигнали – Община Долни Дъбник">
   <meta property="og:description" content="Подайте сигнал за проблем и следете решаването му на картата.">
   <meta property="og:image" content="https://report.ddabnik.net/img/logo-dark.png">
   <link rel="icon" href="/img/icon.gif">
   <link rel="apple-touch-icon" href="/img/logo-dark.png">
-  <link rel="stylesheet" href="/src/style.css">
 </head>
-<body class="app">
+<body>
+  <a class="skip" href="#app">Към съдържанието</a>
+
+  <!-- Desktop top bar (hidden on phones) -->
   <header class="topbar">
-    <a class="brand" href="/" title="Сигнали – начало">
-      <img src="/img/icon.gif" alt="" width="40" height="40">
-      <span><strong>Сигнали</strong><small>Община Долни Дъбник · Д.Дъбник.НЕТ</small></span>
-    </a>
-    <nav class="account" id="account" aria-live="polite"></nav>
+    <a class="brand" href="#/">Сигнали <span>Д.Дъбник</span></a>
+    <nav class="topnav" aria-label="Главно меню">
+      <a href="#/" data-nav="map">Карта</a>
+      <a href="#/list" data-nav="list">Всички сигнали</a>
+      <a href="#/rank" data-nav="rank">Класация</a>
+      <a href="#/me" data-nav="me">Моят профил</a>
+    </nav>
+    <span class="grow"></span>
+    <a class="btn primary" href="#/new">+ Подай сигнал</a>
+    <a class="chip-account" id="top-account" href="#/me"></a>
   </header>
 
-  <div class="notice" id="notice" role="status" hidden></div>
-
-  <div class="view-switch" role="tablist" aria-label="Изглед">
-    <button type="button" role="tab" data-view="map" aria-selected="true">🗺️ Карта</button>
-    <button type="button" role="tab" data-view="list" aria-selected="false">☰ Списък <span class="pill" id="count-pill"></span></button>
-  </div>
-
-  <main class="layout" data-view="map">
-    <div id="map" class="map" role="region" aria-label="Карта на сигналите"></div>
-    <aside class="side" aria-label="Сигнали">
-      <div class="side-head">
+  <main id="app">
+    <!-- 1. Map -->
+    <section class="view" id="v-map" data-view="map" aria-label="Карта на сигналите">
+      <aside class="map-aside">
         <div class="stats" id="stats"></div>
-        <input type="search" id="f-text" placeholder="Търсене в сигналите…" aria-label="Търсене">
-        <div class="filters">
-          <select id="f-category" aria-label="Категория"><option value="">Всички категории</option></select>
-          <select id="f-settlement" aria-label="Населено място"><option value="">Всички места</option></select>
-          <select id="f-status" aria-label="Статус"><option value="">Всички статуси</option></select>
+        <div class="map-search">
+          <label class="sr" for="q-map">Търсене</label>
+          <span class="search">
+            <input id="q-map" type="search" placeholder="Търси улица, село, проблем…" autocomplete="off">
+          </span>
+          <a class="avatar-btn" id="map-account" href="#/me" aria-label="Профил"></a>
         </div>
+        <div class="chips" id="chips-map" role="group" aria-label="Категория"></div>
+        <ol class="cards" id="aside-list"></ol>
+      </aside>
+      <div class="map-wrap">
+        <div id="map" role="application" aria-label="Карта"></div>
+        <button type="button" class="fab-round" id="btn-near" aria-label="Около мен"></button>
+        <section class="sheet" id="sheet">
+          <div class="handle" aria-hidden="true"></div>
+          <div class="sheet-head"><h2 id="sheet-title">Последни сигнали</h2><a href="#/list">Виж списъка</a></div>
+          <div class="stats" id="stats-m"></div>
+          <div class="carousel" id="carousel"></div>
+        </section>
+        <article class="map-card" id="map-card" hidden></article>
       </div>
-      <ol id="list" class="cards"></ol>
-    </aside>
-  </main>
+    </section>
 
-  <button type="button" class="fab" id="new-signal"><span aria-hidden="true">＋</span> Подай сигнал</button>
+    <!-- 2. List -->
+    <section class="view page" id="v-list" data-view="list" hidden>
+      <header class="page-head"><h1>Всички сигнали</h1><span class="muted" id="list-count"></span></header>
+      <label class="sr" for="q-list">Търсене</label>
+      <span class="search wide"><input id="q-list" type="search" placeholder="Търси № , улица, село, проблем…" autocomplete="off"></span>
+      <div class="chips" id="chips-list" role="group" aria-label="Категория"></div>
+      <div class="filters">
+        <label class="sr" for="f-settlement">Населено място</label>
+        <select id="f-settlement"><option value="">Всички села</option></select>
+        <label class="sr" for="f-status">Статус</label>
+        <select id="f-status"><option value="">Всички статуси</option></select>
+        <label class="sr" for="f-sort">Подредба</label>
+        <select id="f-sort">
+          <option value="new">Най-новите</option>
+          <option value="top">Най-потвърдени</option>
+          <option value="near">Най-близо до мен</option>
+        </select>
+      </div>
+      <ol class="cards" id="list"></ol>
+    </section>
 
-  <!-- Нов сигнал -->
-  <dialog id="dlg-new" class="dialog sheet">
-    <form id="form-new" novalidate>
-      <header>
-        <button type="button" class="x" data-close aria-label="Затвори">×</button>
-        <h2>Нов сигнал</h2>
-        <span></span>
+    <!-- 3. New signal -->
+    <section class="view page narrow" id="v-new" data-view="new" hidden>
+      <header class="page-head sticky">
+        <a class="round" href="#/" data-back aria-label="Назад"></a>
+        <h1>Нов сигнал</h1>
+        <span class="muted" id="new-progress">0 от 4</span>
+        <div class="progress" id="new-bars"><i></i><i></i><i></i><i></i></div>
       </header>
-      <div class="body">
-        <section class="step">
-          <h3><span class="num">1</span> Къде е проблемът?</h3>
-          <div id="loc-status" class="loc-status" role="status">Определяне на местоположението…</div>
+      <form id="form-new" novalidate>
+        <section class="card">
+          <h2 class="step"><span>1</span>Къде е проблемът?</h2>
           <div id="pick-map" class="pick-map"></div>
-          <div class="row-actions">
-            <button type="button" class="secondary small" id="use-gps">📍 Моето местоположение</button>
-            <small class="muted">Можете да преместите карфицата с пръст или мишка.</small>
+          <div class="loc" id="loc-status" role="status">Определяне на местоположението…</div>
+          <div class="row2">
+            <button type="button" class="btn ghost" id="use-gps">Вземи пак от GPS</button>
+            <label class="sr" for="n-settlement">Населено място</label>
+            <select id="n-settlement" name="settlement" required><option value="">Населено място…</option></select>
           </div>
-          <div class="row">
-            <label>Населено място
-              <select name="settlement" required><option value="">Изберете…</option></select></label>
-            <label>Адрес или ориентир <small>(по желание)</small>
-              <input name="address" maxlength="200" placeholder="ул. …, до …" autocomplete="off"></label>
-          </div>
+          <label class="lbl" for="n-address">Адрес или ориентир</label>
+          <input id="n-address" name="address" maxlength="200" placeholder="напр. ул. „Христо Ботев“ 12">
         </section>
 
-        <section class="step">
-          <h3><span class="num">2</span> Какъв е проблемът?</h3>
+        <section class="card">
+          <h2 class="step"><span>2</span>Какво се случва?</h2>
           <div class="cat-grid" id="cat-grid" role="radiogroup" aria-label="Категория"></div>
-          <label>Кратко заглавие
-            <input name="title" required minlength="5" maxlength="120" placeholder="напр. Дълбока дупка на пътя"></label>
-          <label>Описание
-            <textarea name="description" required minlength="10" maxlength="3000" rows="4" placeholder="Опишете проблема: от кога е, колко е голям, има ли опасност…"></textarea></label>
         </section>
 
-        <section class="step">
-          <h3><span class="num">3</span> Снимки <small>(до 3, по желание)</small></h3>
-          <div class="photo-picker">
-            <label class="photo-add" id="photo-add">
-              <input type="file" id="photos" accept="image/*" multiple hidden>
-              <span aria-hidden="true">📷</span> Добави снимка
-            </label>
-            <div id="thumbs" class="thumbs"></div>
+        <section class="card">
+          <h2 class="step"><span>3</span>Опишете накратко</h2>
+          <label class="lbl" for="n-title">Заглавие</label>
+          <input id="n-title" name="title" required minlength="5" maxlength="120" placeholder="напр. Дълбока дупка на платното">
+          <label class="lbl" for="n-desc">Подробности</label>
+          <textarea id="n-desc" name="description" required minlength="10" maxlength="3000" rows="4" placeholder="Какво точно има, от кога, опасно ли е…"></textarea>
+          <small class="muted right" id="desc-count">0 / 3000</small>
+        </section>
+
+        <section class="card">
+          <h2 class="step"><span>4</span>Снимки и видимост</h2>
+          <div class="photos" id="thumbs"></div>
+          <div class="photo-btns" id="photo-btns">
+            <label class="photo-add"><input type="file" accept="image/*" capture="environment" id="photo-camera" class="sr"><span id="ic-camera"></span>Снимай</label>
+            <label class="photo-add"><input type="file" accept="image/*" multiple id="photo-gallery" class="sr"><span id="ic-gallery"></span>Галерия</label>
           </div>
-        </section>
-
-        <section class="step">
-          <h3><span class="num">4</span> Изпращане</h3>
-          <label class="switch"><input type="checkbox" name="showName" id="show-name">
-            <span><strong>Покажи името ми под сигнала</strong><small>Иначе сигналът се публикува анонимно. Имейлът ви никога не се показва.</small></span></label>
+          <label class="switch">
+            <span><strong>Покажи името ми публично</strong><small id="show-name-hint">Другите ще виждат името ви до сигнала.</small></span>
+            <input type="checkbox" name="showName" id="show-name">
+          </label>
           <label class="check"><input type="checkbox" name="consent" required>
             <span>Приемам <a href="/pravila.html" target="_blank">правилата</a> и <a href="/poveritelnost.html" target="_blank">политиката за поверителност</a>.</span></label>
-          <p class="error" id="form-error" role="alert"></p>
         </section>
+
+        <div class="xp-card" id="xp-hint"></div>
+        <p class="error" id="form-error" role="alert"></p>
+        <div class="sticky-submit"><button type="submit" class="btn primary big" id="submit">Изпрати сигнала</button></div>
+      </form>
+    </section>
+
+    <!-- 4. Signal detail -->
+    <section class="view page narrow" id="v-signal" data-view="signal" hidden></section>
+
+    <!-- 5. Ranking -->
+    <section class="view page narrow" id="v-rank" data-view="rank" hidden>
+      <header class="page-head"><h1>Класация</h1></header>
+      <div class="seg" role="group" aria-label="Период" id="rank-period">
+        <button type="button" data-p="month" aria-pressed="true">Този месец</button>
+        <button type="button" data-p="year" aria-pressed="false">Тази година</button>
+        <button type="button" data-p="all" aria-pressed="false">Всички</button>
       </div>
-      <footer>
-        <button type="submit" class="primary wide" id="submit">Изпрати сигнала</button>
-      </footer>
-    </form>
-  </dialog>
+      <div id="rank-body"></div>
+    </section>
 
-  <!-- Детайли -->
-  <dialog id="dlg-detail" class="dialog sheet">
-    <header>
-      <button type="button" class="x" data-close aria-label="Затвори">×</button>
-      <h2 id="detail-title"></h2>
-      <span></span>
-    </header>
-    <div class="body" id="detail-body"></div>
-  </dialog>
+    <!-- 6. Profile -->
+    <section class="view page narrow" id="v-me" data-view="me" hidden></section>
 
-  <!-- Вход / регистрация -->
-  <dialog id="dlg-login" class="dialog narrow">
-    <header><h2 id="login-title">Вход</h2><button type="button" class="x" data-close aria-label="Затвори">×</button></header>
-    <div class="body">
-      <p class="muted">Профилът е нужен, за да подадете сигнал и да получавате известия за него.</p>
-      <div class="tabs" id="auth-tabs" role="tablist">
-        <button type="button" role="tab" data-mode="login">Вход</button>
-        <button type="button" role="tab" data-mode="register">Регистрация</button>
+    <!-- 7. Login / registration -->
+    <section class="view page narrow" id="v-login" data-view="login" hidden>
+      <header class="page-head"><a class="round" href="#/" data-back aria-label="Назад"></a><h1 id="login-title">Вход</h1></header>
+      <p class="muted">Профилът е нужен, за да подавате сигнали, да потвърждавате чужди и да печелите точки.</p>
+      <div class="seg" id="auth-tabs" role="group" aria-label="Вход или регистрация">
+        <button type="button" data-mode="login" aria-pressed="true">Вход</button>
+        <button type="button" data-mode="register" aria-pressed="false">Регистрация</button>
       </div>
       <div id="auth-social">
         <div id="login-options" class="login-options"></div>
         <p class="divider"><span>или с имейл</span></p>
       </div>
-      <form id="form-auth" class="auth-form">
+      <form id="form-auth" class="card auth-form">
         <label data-show="register">Име и фамилия
           <input name="name" autocomplete="name" maxlength="80"></label>
         <label data-show="login register verify forgot reset">Имейл
@@ -138,53 +172,27 @@
         <label data-show="verify reset">Код от имейла
           <input name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" class="code"></label>
         <label data-show="login register reset">Парола
-          <span class="pw"><input name="password" type="password" minlength="8" maxlength="200"><button type="button" class="pw-toggle" aria-label="Покажи паролата">👁</button></span>
+          <span class="pw"><input name="password" type="password" minlength="8" maxlength="200"><button type="button" class="pw-toggle" aria-label="Покажи паролата"></button></span>
           <small data-show="register reset">Поне 8 знака, с поне една буква и една цифра.</small></label>
         <label class="check" data-show="register"><input type="checkbox" name="consent">
           <span>Приемам <a href="/pravila.html" target="_blank">правилата</a> и <a href="/poveritelnost.html" target="_blank">политиката за поверителност</a>.</span></label>
         <input name="website" class="hp" tabindex="-1" autocomplete="off" aria-hidden="true">
         <p class="info" id="auth-info" role="status"></p>
         <p class="error" id="auth-error" role="alert"></p>
-        <button type="submit" class="primary wide" id="auth-submit">Вход</button>
+        <button type="submit" class="btn primary big" id="auth-submit">Вход</button>
         <button type="button" class="link" id="auth-forgot" data-show="login">Забравена парола?</button>
       </form>
-    </div>
-  </dialog>
+    </section>
+  </main>
 
-  <!-- Моите сигнали -->
-  <dialog id="dlg-mine" class="dialog sheet">
-    <header>
-      <button type="button" class="x" data-close aria-label="Затвори">×</button>
-      <h2>Моите сигнали</h2>
-      <span></span>
-    </header>
-    <div class="body"><ol class="cards" id="mine-list"></ol></div>
-  </dialog>
-
-  <!-- Профил -->
-  <dialog id="dlg-profile" class="dialog narrow">
-    <header><h2>Профил</h2><button type="button" class="x" data-close aria-label="Затвори">×</button></header>
-    <form id="form-profile" class="body">
-      <p class="muted" id="profile-email"></p>
-      <label>Име и фамилия <input name="name" maxlength="80" required minlength="2"></label>
-      <label class="switch"><input type="checkbox" name="notify">
-        <span><strong>Известия по имейл</strong><small>При промяна на статуса на ваш сигнал.</small></span></label>
-      <p class="error" id="profile-error" role="alert"></p>
-      <button type="submit" class="primary wide">Запази</button>
-      <details class="danger-zone">
-        <summary>Изтриване на профила</summary>
-        <p class="muted">Профилът ви се изтрива. Сигналите ви остават, но без вашето име и имейл.</p>
-        <button type="button" class="danger" id="delete-account">Изтрий профила ми</button>
-      </details>
-    </form>
-  </dialog>
-
-  <footer class="site-footer">
-    <a href="https://ddabnik.net">Д.Дъбник.НЕТ</a> ·
-    <a href="/pravila.html">Правила</a> ·
-    <a href="/poveritelnost.html">Поверителност</a> ·
-    <a href="/iztrivane.html">Изтриване на данни</a>
-  </footer>
+  <!-- Phone bottom menu -->
+  <nav class="tabbar" aria-label="Главно меню">
+    <a href="#/" data-nav="map"><span data-icon="map"></span>Карта</a>
+    <a href="#/list" data-nav="list"><span data-icon="list"></span>Сигнали</a>
+    <a href="#/new" data-nav="new" class="tab-new" aria-label="Подай сигнал"><span class="plus" data-icon="plus"></span>Подай</a>
+    <a href="#/rank" data-nav="rank"><span data-icon="trophy"></span>Класация</a>
+    <a href="#/me" data-nav="me"><span data-icon="user"></span>Профил</a>
+  </nav>
 
   <script type="module" src="/src/main.js"></script>
 </body>

@@ -3,10 +3,12 @@
 import { forgetSession, ROLE_NAME, roleOf } from './lib/accounts.js';
 import { requireUser } from './lib/auth.js';
 import { HttpError, ValidationError } from './lib/errors.js';
-import { deleteItem, deletePhotos, downloadPhoto, getItem, getUser, listItems, listUsers, updateFields, updateUser } from './lib/graph.js';
-import { statusChanged } from './lib/notify.js';
+import { activityEnabled, deleteActivities, deleteItem, deletePhotos, listActivity, downloadPhoto, getItem, getUser, listItems, listUsers, updateFields, updateUser } from './lib/graph.js';
+import { followersStatus, statusChanged } from './lib/notify.js';
+import { award, levelOf, POINTS, userItemId } from './lib/loyalty.js';
+import { followersOf } from './routes-community.js';
 import { catalog } from './lib/validate.js';
-import { clearPublicCache, toPublic } from './routes.js';
+import { appendLog, clearPublicCache, toPublic } from './routes.js';
 
 const json = (status, body) => ({ status, jsonBody: body, headers: { 'cache-control': 'no-store' } });
 const RANK = { citizen: 0, operator: 1, admin: 2 };
@@ -36,10 +38,18 @@ const route = (name, path, methods, role, action) => ({
 });
 
 /** Full view for operators: includes reporter data and internal notes. */
-function toAdmin(item) {
+function toAdmin(item, users) {
   const f = item.fields;
+  const r = users?.get(userItemId(f.ReporterId));
   return {
     ...toPublic(item),
+    reporter: f.ReporterName || '',
+    duplicateOf: f.DuplicateOf ? Number(f.DuplicateOf) : null,
+    reporterInfo: r ? {
+      level: levelOf(r.Points).level, points: Number(r.Points || 0),
+      approved: Number(r.ApprovedCount || 0), rejected: Number(r.RejectedCount || 0),
+      created: r.Created, blocked: r.Blocked === true,
+    } : null,
     isPublic: f.IsPublic === true,
     showName: f.ShowReporter === true,
     reporterId: f.ReporterId || '',
@@ -68,13 +78,20 @@ function editFields(b) {
   if (b.address !== undefined) f.Address = text(b.address, 200);
   if (b.response !== undefined) f.PublicResponse = text(b.response, 4000);
   if (b.notes !== undefined) f.InternalNotes = text(b.notes, 4000);
+  if (b.urgent !== undefined) f.Urgent = b.urgent === true;
+  if (b.duplicateOf !== undefined) {
+    const d = b.duplicateOf === null ? null : Number(b.duplicateOf);
+    if (d !== null && !(Number.isInteger(d) && d > 0)) throw new ValidationError('Невалиден номер на сигнал.');
+    f.DuplicateOf = d;
+  }
   return f;
 }
 
 export const adminRoutes = [
   route('adminSignals', 'admin/signals', ['GET'], 'operator', async () => {
-    const items = await listItems();
-    return json(200, items.map(toAdmin).sort((a, b) => b.id - a.id));
+    const [items, users] = await Promise.all([listItems(), listUsers()]);
+    const byId = new Map(users.map((u) => [Number(u.id), u.fields]));
+    return json(200, items.map((i) => toAdmin(i, byId)).sort((a, b) => b.id - a.id));
   }),
 
   route('adminSignalUpdate', 'admin/signals/{id:int}', ['PATCH'], 'operator', async (request, user, context) => {
@@ -85,6 +102,8 @@ export const adminRoutes = [
     if (!before) throw new HttpError(404, 'Сигналът не е намерен.');
     const fields = editFields(body || {});
     if (!Object.keys(fields).length) throw new ValidationError('Няма промени.');
+    if (fields.Status && fields.Status !== before.fields.Status) fields.StatusLog = appendLog(before.fields, fields.Status);
+    if (fields.DuplicateOf && Number(fields.DuplicateOf) === Number(id)) throw new ValidationError('Сигналът не може да е дубликат на себе си.');
     await updateFields(id, fields);
     clearPublicCache();
     const after = await getItem(id);
@@ -94,9 +113,23 @@ export const adminRoutes = [
       status: fields.Status && fields.Status !== old.Status ? fields.Status : null,
       published: fields.IsPublic === true && old.IsPublic !== true,
     };
+    // Points for the reporter (each event pays once).
+    const reporter = userItemId(old.ReporterId);
+    try {
+      if (change.published) await award(reporter, POINTS.publish, `Сигнал № ${id} публикуван`, { key: `publish:${id}`, signalId: id, counter: 'ApprovedCount' });
+      if (change.status === 'Решен') await award(reporter, POINTS.resolve, `Сигнал № ${id} решен`, { key: `resolve:${id}`, signalId: id });
+      if (change.status === 'Отхвърлен' && body.penalty !== false) {
+        await award(reporter, POINTS.reject, `Сигнал № ${id} отхвърлен`, { key: `reject:${id}`, signalId: id, counter: 'RejectedCount' });
+      }
+    } catch (err) { context.warn('Points not updated', err); }
+
     if ((change.status || change.published) && body.notify !== false) {
       change.response = after.fields.PublicResponse || '';
       await statusChanged(id, after.fields, change, context);
+      if (change.status && after.fields.IsPublic === true) {
+        const followers = (await followersOf(id).catch(() => [])).filter((u) => u !== reporter);
+        await followersStatus(id, after.fields, change, followers, context);
+      }
     }
     context.log(`Signal ${id} updated by u${user.itemId}: ${Object.keys(fields).join(', ')}`);
     return json(200, toAdmin(after));
@@ -106,6 +139,11 @@ export const adminRoutes = [
     const { id } = request.params;
     await deletePhotos(id);
     await deleteItem(id);
+    // Confirmations, follows and comments of the signal go with it; points already paid stay in the history.
+    if (activityEnabled()) {
+      const rows = await listActivity(`fields/SignalId eq ${Number(id)} and fields/Kind ne 'points'`, 400).catch(() => []);
+      await deleteActivities(rows.map((r) => r.id)).catch(() => {});
+    }
     clearPublicCache();
     context.log(`Signal ${id} deleted by u${user.itemId}`);
     return json(200, { deleted: true });
@@ -119,8 +157,16 @@ export const adminRoutes = [
   }),
 
   route('adminUsers', 'admin/users', ['GET'], 'admin', async () => {
-    const items = await listUsers();
+    const [items, signals] = await Promise.all([listUsers(), listItems()]);
+    const count = new Map();
+    for (const s of signals) count.set(s.fields.ReporterId, (count.get(s.fields.ReporterId) || 0) + 1);
     return json(200, items.map((i) => ({
+      points: Number(i.fields.Points || 0),
+      level: levelOf(i.fields.Points).level,
+      approved: Number(i.fields.ApprovedCount || 0),
+      rejected: Number(i.fields.RejectedCount || 0),
+      signals: count.get(`u${i.id}`) || 0,
+      publicName: i.fields.PublicName === true,
       id: Number(i.id),
       name: i.fields.FullName || '',
       email: i.fields.Email || '',

@@ -108,6 +108,31 @@
           "Карта"
         ],
         "source": "inline"
+      },
+      {
+        "name": "Confirmations",
+        "displayName": "Потвърждения",
+        "type": "number"
+      },
+      {
+        "name": "CommentCount",
+        "displayName": "Коментари",
+        "type": "number"
+      },
+      {
+        "name": "Urgent",
+        "displayName": "Спешно",
+        "type": "boolean"
+      },
+      {
+        "name": "DuplicateOf",
+        "displayName": "Дубликат на №",
+        "type": "number"
+      },
+      {
+        "name": "StatusLog",
+        "displayName": "История на статуса",
+        "type": "note"
       }
     ]
   },
@@ -219,6 +244,94 @@
         "name": "NotifyByEmail",
         "displayName": "Известия по имейл",
         "type": "boolean"
+      },
+      {
+        "name": "Points",
+        "displayName": "Точки",
+        "type": "number"
+      },
+      {
+        "name": "Badges",
+        "displayName": "Значки (ръчни)",
+        "type": "text"
+      },
+      {
+        "name": "ApprovedCount",
+        "displayName": "Одобрени сигнали",
+        "type": "number"
+      },
+      {
+        "name": "RejectedCount",
+        "displayName": "Отхвърлени сигнали",
+        "type": "number"
+      },
+      {
+        "name": "PublicName",
+        "displayName": "Публично име",
+        "type": "boolean"
+      }
+    ]
+  },
+  "activityList": {
+    "name": "Activity",
+    "displayName": "Активност",
+    "description": "Потвърждения, коментари, следвания, точки и шаблони за отговор (report.ddabnik.net).",
+    "titleDisplayName": "Ключ",
+    "columns": [
+      {
+        "name": "Kind",
+        "displayName": "Тип",
+        "type": "choice",
+        "choices": [
+          "confirm",
+          "comment",
+          "follow",
+          "points",
+          "template"
+        ],
+        "indexed": true
+      },
+      {
+        "name": "SignalId",
+        "displayName": "№ на сигнал",
+        "type": "number",
+        "indexed": true
+      },
+      {
+        "name": "UserId",
+        "displayName": "№ на потребител",
+        "type": "number",
+        "indexed": true
+      },
+      {
+        "name": "Body",
+        "displayName": "Текст",
+        "type": "note"
+      },
+      {
+        "name": "Points",
+        "displayName": "Точки",
+        "type": "number"
+      },
+      {
+        "name": "UserName",
+        "displayName": "Име (публично)",
+        "type": "text"
+      },
+      {
+        "name": "UserLevel",
+        "displayName": "Ниво",
+        "type": "number"
+      },
+      {
+        "name": "Hidden",
+        "displayName": "Скрит",
+        "type": "boolean"
+      },
+      {
+        "name": "Label",
+        "displayName": "Етикет",
+        "type": "text"
       }
     ]
   }

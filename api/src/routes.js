@@ -3,11 +3,13 @@ import { requireUser } from './lib/auth.js';
 import { HttpError } from './lib/errors.js';
 import { authRoutes } from './routes-auth.js';
 import { adminRoutes } from './routes-admin.js';
+import { communityRoutes } from './routes-community.js';
+import { award, levelOf, POINTS, shortName, userItemId } from './lib/loyalty.js';
 import { signalReceived } from './lib/notify.js';
-import { createItem, downloadPhoto, getItem, listItems, updateFields, uploadPhoto } from './lib/graph.js';
+import { createItem, downloadPhoto, getItem, listItems, listUsers, updateFields, uploadPhoto } from './lib/graph.js';
 import { catalog, parseNewSignal, ValidationError } from './lib/validate.js';
 
-export const routes = [...authRoutes, ...adminRoutes];
+export const routes = [...authRoutes, ...adminRoutes, ...communityRoutes];
 
 const json = (status, body, extra = {}) => ({ status, jsonBody: body, headers: extra });
 
@@ -17,9 +19,20 @@ function fail(context, err) {
   return json(500, { error: 'Възникна грешка. Опитайте отново по-късно.' });
 }
 
+/** Status history: [{ s: status, at: ISO date }], oldest first. */
+export function parseLog(f) {
+  try {
+    const log = JSON.parse(f.StatusLog || '[]');
+    if (Array.isArray(log) && log.length) return log;
+  } catch { /* fall through */ }
+  return [{ s: catalog.statuses[0].name, at: f.Created }];
+}
+export const appendLog = (f, status) => JSON.stringify([...parseLog(f), { s: status, at: new Date().toISOString() }]);
+
 /** Public view of a signal: reporter data only when the citizen chose to show their name. */
-export function toPublic(item) {
+export function toPublic(item, users) {
   const f = item.fields;
+  const reporter = users?.get(userItemId(f.ReporterId));
   return {
     id: Number(item.id),
     title: f.Title,
@@ -32,7 +45,12 @@ export function toPublic(item) {
     status: f.Status,
     response: f.PublicResponse || '',
     photos: Number(f.PhotoCount || 0),
-    reporter: f.ShowReporter === true && f.ReporterName ? f.ReporterName : '',
+    reporter: f.ShowReporter === true && f.ReporterName ? shortName(f.ReporterName) : '',
+    reporterLevel: f.ShowReporter === true && reporter ? levelOf(reporter.Points).level : null,
+    confirmations: Number(f.Confirmations || 0),
+    comments: Number(f.CommentCount || 0),
+    urgent: f.Urgent === true,
+    log: parseLog(f),
     accuracy: f.GpsAccuracy ?? null,
     created: f.Created,
     modified: f.Modified,
@@ -53,10 +71,11 @@ routes.push({
   handler: async (request, context) => {
     try {
       if (!publicCache.data || Date.now() - publicCache.at > PUBLIC_TTL) {
-        const items = await listItems();
+        const [items, users] = await Promise.all([listItems(), listUsers().catch(() => [])]);
+        const byId = new Map(users.map((u) => [Number(u.id), u.fields]));
         publicCache = {
           at: Date.now(),
-          data: items.filter((i) => i.fields.IsPublic === true).map(toPublic)
+          data: items.filter((i) => i.fields.IsPublic === true).map((i) => toPublic(i, byId))
             .sort((a, b) => b.id - a.id),
         };
       }
@@ -109,6 +128,9 @@ routes.push({
         ReporterId: user.id,
         ReporterName: user.name,
         ReporterEmail: user.email,
+        Confirmations: 0,
+        CommentCount: 0,
+        StatusLog: JSON.stringify([{ s: catalog.statuses[0].name, at: new Date().toISOString() }]),
       });
 
       let uploaded = 0;
@@ -122,9 +144,15 @@ routes.push({
       }
       if (uploaded) await updateFields(item.id, { PhotoCount: uploaded });
 
+      let points = 0;
+      try {
+        if (await award(user.itemId, POINTS.create, `Подаден сигнал № ${item.id}`, { key: `create:${item.id}`, signalId: item.id }) !== null) points += POINTS.create;
+        if (uploaded && await award(user.itemId, POINTS.photo, `Снимка към сигнал № ${item.id}`, { key: `photo:${item.id}`, signalId: item.id }) !== null) points += POINTS.photo;
+      } catch (err) { context.warn('Points not awarded', err); }
+
       context.log(`Signal ${item.id} created`);
       await signalReceived(item.id, { ...fields, ReporterId: user.id, ReporterName: user.name, ReporterEmail: user.email }, context);
-      return json(201, { id: Number(item.id), photos: uploaded, photosFailed: photos.length - uploaded });
+      return json(201, { id: Number(item.id), photos: uploaded, photosFailed: photos.length - uploaded, points });
     } catch (err) {
       return fail(context, err);
     }

@@ -97,6 +97,7 @@ export const FIELDS = [
   'Title', 'Description', 'Category', 'Settlement', 'Address', 'Latitude', 'Longitude',
   'Status', 'IsPublic', 'PublicResponse', 'PhotoCount', 'ReporterId', 'Created', 'Modified',
   'ShowReporter', 'ReporterName', 'ReporterEmail', 'InternalNotes', 'GpsAccuracy', 'LocationSource',
+  'Confirmations', 'CommentCount', 'Urgent', 'DuplicateOf', 'StatusLog',
 ];
 
 /** Reads list items, following paging. `filter` is an OData filter on fields. */
@@ -164,7 +165,7 @@ const usersPath = () => `/sites/${site()}/lists/${usersList()}/items`;
 export const USER_FIELDS = [
   'Title', 'FullName', 'Email', 'Provider', 'EmailVerified', 'Blocked', 'PasswordHash', 'CodeHash',
   'CodeExpires', 'CodeAttempts', 'FailedLogins', 'LockedUntil', 'TokenVersion', 'LastLogin',
-  'Role', 'NotifyByEmail', 'Created',
+  'Role', 'NotifyByEmail', 'Created', 'Points', 'Badges', 'ApprovedCount', 'RejectedCount', 'PublicName',
 ];
 const userSelect = `fields($select=${USER_FIELDS.join(',')})`;
 
@@ -208,3 +209,40 @@ export async function sendMail(to, subject, text) {
     },
   });
 }
+
+/* ---------- "Активност" (confirmations, comments, follows, points history, reply templates) ---------- */
+
+const activityPath = () => `/sites/${site()}/lists/${env('SP_ACTIVITY_LIST_ID')}/items`;
+export const activityEnabled = () => Boolean(process.env.SP_ACTIVITY_LIST_ID);
+const ACTIVITY_FIELDS = ['Title', 'Kind', 'SignalId', 'UserId', 'Body', 'Points', 'UserName', 'UserLevel', 'Hidden', 'Label', 'Created'];
+const q = (v) => `'${String(v).replace(/'/g, "''")}'`;
+
+/** Activity items matching an OData filter on fields (e.g. "fields/SignalId eq 12"), following paging. */
+export async function listActivity(filter, max = 5000) {
+  const params = new URLSearchParams({ $expand: `fields($select=${ACTIVITY_FIELDS.join(',')})`, $top: '999' });
+  if (filter) params.set('$filter', filter);
+  let next = `${activityPath()}?${params}`;
+  const items = [];
+  while (next && items.length < max) {
+    const page = await graph('GET', next, { headers: { prefer: 'HonorNonIndexedQueriesWarningMayFailRandomly' } });
+    items.push(...page.value);
+    next = page['@odata.nextLink'];
+  }
+  return items;
+}
+
+/** The activity item with this unique key (Title), or null. */
+export async function findActivity(key) {
+  return (await listActivity(`fields/Title eq ${q(key)}`, 1))[0] || null;
+}
+export const createActivity = (fields) => graph('POST', activityPath(), { json: { fields } });
+export const updateActivity = (id, fields) => graph('PATCH', `${activityPath()}/${encodeURIComponent(id)}/fields`, { json: fields });
+export const deleteActivity = (id) => graph('DELETE', `${activityPath()}/${encodeURIComponent(id)}`);
+/** Deletes many Activity items, 20 per Graph $batch call (one subrequest each). */
+export async function deleteActivities(ids) {
+  for (let i = 0; i < ids.length; i += 20) {
+    const requests = ids.slice(i, i + 20).map((id, n) => ({ id: String(n), method: 'DELETE', url: `${activityPath()}/${encodeURIComponent(id)}` }));
+    await graph('POST', '/$batch', { json: { requests } });
+  }
+}
+export const getActivity = (id) => graph('GET', `${activityPath()}/${encodeURIComponent(id)}?$expand=fields`);

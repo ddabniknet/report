@@ -1,9 +1,9 @@
-// The "Вход / Регистрация" dialog: email + password (sign in, register, confirm email, forgotten
+// The "Вход / Регистрация" page: email + password (sign in, register, confirm email, forgotten
 // password) and the Google / Facebook / Microsoft buttons the API has enabled.
 import { authConfig, emailLogin, forgotPassword, microsoftLogin, register, resetPassword, socialLogin, verifyEmail } from './auth.js';
+import { icon } from './ui.js';
 
 const $ = (s) => document.querySelector(s);
-const dlg = $('#dlg-login');
 const form = $('#form-auth');
 const f = form.elements;
 
@@ -30,10 +30,7 @@ function setMode(next, info = '') {
     node.hidden = !show;
     for (const input of node.matches('input') ? [node] : node.querySelectorAll('input')) input.disabled = !show;
   }
-  for (const tab of document.querySelectorAll('#dlg-login [data-mode]')) {
-    tab.classList.toggle('active', tab.dataset.mode === m.tab);
-    tab.setAttribute('aria-selected', String(tab.dataset.mode === m.tab));
-  }
+  for (const tab of document.querySelectorAll('#auth-tabs [data-mode]')) tab.setAttribute('aria-pressed', String(tab.dataset.mode === m.tab));
   $('#auth-tabs').hidden = !m.tab;
   $('#auth-social').hidden = !m.tab;
   f.password.autocomplete = mode === 'login' ? 'current-password' : 'new-password';
@@ -61,9 +58,10 @@ function renderSocial() {
   $('#auth-social').classList.toggle('none', !buttons.length);
 }
 
-export function initLoginDialog(signedIn) {
+export function initLogin(signedIn) {
   onSignedIn = signedIn;
-  for (const tab of document.querySelectorAll('#dlg-login [data-mode]')) {
+  $('.pw-toggle').append(icon('eye', { size: 20 }));
+  for (const tab of document.querySelectorAll('#auth-tabs [data-mode]')) {
     tab.addEventListener('click', () => setMode(tab.dataset.mode));
   }
   $('#auth-forgot').addEventListener('click', () => setMode('forgot'));
@@ -71,6 +69,7 @@ export function initLoginDialog(signedIn) {
     const show = f.password.type === 'password';
     f.password.type = show ? 'text' : 'password';
     $('.pw-toggle').setAttribute('aria-label', show ? 'Скрий паролата' : 'Покажи паролата');
+    $('.pw-toggle').replaceChildren(icon(show ? 'eyeOff' : 'eye', { size: 20 }));
   });
 
   form.addEventListener('submit', async (e) => {
@@ -100,9 +99,9 @@ export function initLoginDialog(signedIn) {
         return setMode('verify', `Изпратихме 6-цифрен код на ${res.email}. Въведете го тук (проверете и папка „Спам“).`);
       }
       if (res?.token) {
+        const isNew = mode === 'register';
         form.reset();
-        dlg.close();
-        onSignedIn(mode === 'register');
+        onSignedIn(isNew);
       }
     } catch (err) {
       $('#auth-error').textContent = err.message;
@@ -113,17 +112,15 @@ export function initLoginDialog(signedIn) {
   });
 }
 
-/** Opens the dialog. `error` shows a message from a failed redirect sign-in. */
-export function openLogin(error = '') {
+/** Prepares the page. `error` shows a message from a failed redirect sign-in. */
+export function showLogin(error = '') {
   if (!window.isSecureContext) {
     setMode('login');
     $('#auth-error').textContent = `Входът работи само през защитена връзка: https://${location.host}`;
     form.querySelectorAll('input, button').forEach((n) => { n.disabled = true; });
-    return dlg.showModal();
+    return;
   }
   renderSocial();
-  setMode('login');
+  if (!['verify', 'reset'].includes(mode) || error) setMode('login');
   if (error) $('#auth-error').textContent = error;
-  dlg.showModal();
-  f.email.focus();
 }

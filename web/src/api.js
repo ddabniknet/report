@@ -34,3 +34,20 @@ export async function adminPhoto(id, n) {
   if (!res.ok) throw new Error('Снимката не е достъпна.');
   return URL.createObjectURL(await res.blob());
 }
+
+/* Community and loyalty */
+const optAuth = () => { try { getToken(); return true; } catch { return false; } };
+export const fetchActivity = (id) => call(`/signals/${id}/activity`, { auth: optAuth() });
+export const toggleConfirm = (id) => call(`/signals/${id}/confirm`, { method: 'POST', auth: true });
+export const toggleFollow = (id) => call(`/signals/${id}/follow`, { method: 'POST', auth: true });
+export const addComment = (id, text) => call(`/signals/${id}/comments`, { method: 'POST', body: { text }, auth: true });
+export const fetchRanking = (period) => call(`/ranking?period=${period}`, { auth: optAuth() });
+export const fetchProfile = () => call('/auth/profile', { auth: true });
+
+export const adminHideComment = (id, hidden) => call(`/admin/comments/${id}`, { method: 'PATCH', body: { hidden }, auth: true });
+export const adminTemplates = () => call('/admin/templates', { auth: true });
+export const adminSaveTemplate = (t) => call('/admin/templates', { method: 'POST', body: t, auth: true });
+export const adminDeleteTemplate = (id) => call(`/admin/templates/${id}`, { method: 'DELETE', auth: true });
+export const adminUserPoints = (id, points, reason) => call(`/admin/users/${id}/points`, { method: 'POST', body: { points, reason }, auth: true });
+export const adminUserBadge = (id, badge, on) => call(`/admin/users/${id}/badges`, { method: 'POST', body: { badge, on }, auth: true });
+export const adminUserHistory = (id) => call(`/admin/users/${id}/history`, { auth: true });

@@ -2,7 +2,7 @@
 // Each sign-in method is its own account, keyed by Title: "email:<address>", "google:<sub>",
 // "facebook:<id>", "microsoft:<tid>:<oid>". Accounts are never merged by email, so nobody can take
 // over someone else's account by registering their address with another method.
-import { createUser, deleteUser, findUserByKey, getUser, listItems, sendMail, updateFields, updateUser } from './graph.js';
+import { activityEnabled, createUser, deleteUser, findUserByKey, getUser, listActivity, listItems, sendMail, deleteActivities, updateActivity, updateFields, updateUser } from './graph.js';
 import { AuthError, HttpError, ValidationError } from './errors.js';
 import { CODE_TTL_MS, codeHash, codeMatches, hashPassword, issueSession, newCode, readSession, verifyPassword } from './security.js';
 
@@ -91,7 +91,7 @@ export async function register({ email, password, name, consent }) {
     await updateUser(item.id, fields);
     item = await getUser(item.id);
   } else {
-    item = await createUser({ Title: key, Email: mail, Provider: 'email', EmailVerified: false, Blocked: false, FailedLogins: 0, Role: ROLE_NAME.citizen, NotifyByEmail: true, ...fields });
+    item = await createUser({ Title: key, Email: mail, Provider: 'email', EmailVerified: false, Blocked: false, FailedLogins: 0, Role: ROLE_NAME.citizen, NotifyByEmail: true, Points: 0, PublicName: false, ...fields });
   }
   if (mailEnabled()) {
     await sendCode(item, 'verify');
@@ -164,7 +164,7 @@ export async function externalSignIn({ provider, subject, email, name, emailVeri
     item = await createUser({
       Title: key, Provider: provider, Email: String(email || '').toLowerCase().slice(0, 200),
       FullName: cleanName(name) || 'Гражданин', EmailVerified: Boolean(emailVerified),
-      Blocked: false, FailedLogins: 0, TokenVersion: 0, Role: ROLE_NAME.citizen, NotifyByEmail: true,
+      Blocked: false, FailedLogins: 0, TokenVersion: 0, Role: ROLE_NAME.citizen, NotifyByEmail: true, Points: 0, PublicName: false,
     });
   } else if (cleanName(name) && cleanName(name) !== item.fields.FullName) {
     await updateUser(item.id, { FullName: cleanName(name) });
@@ -205,7 +205,7 @@ export const forgetSession = (itemId) => sessionCache.delete(String(itemId));
 
 /* ---------- Own profile ---------- */
 
-export async function updateProfile(user, { name, notifyByEmail }) {
+export async function updateProfile(user, { name, notifyByEmail, publicName }) {
   const fields = {};
   if (name !== undefined) {
     const n = cleanName(name);
@@ -213,6 +213,7 @@ export async function updateProfile(user, { name, notifyByEmail }) {
     fields.FullName = n;
   }
   if (notifyByEmail !== undefined) fields.NotifyByEmail = notifyByEmail === true;
+  if (publicName !== undefined) fields.PublicName = publicName === true;
   if (Object.keys(fields).length) await updateUser(user.itemId, fields);
   forgetSession(user.itemId);
   return signedIn(await getUser(user.itemId));
@@ -222,6 +223,12 @@ export async function updateProfile(user, { name, notifyByEmail }) {
 export async function deleteAccount(user) {
   const mine = await listItems(`fields/ReporterId eq ${odata(user.id)}`);
   for (const s of mine) await updateFields(s.id, { ReporterName: '', ReporterEmail: '', ShowReporter: false, ReporterId: 'изтрит' });
+  if (activityEnabled()) {
+    // Comments stay, anonymised; points history, confirmations and follows are deleted.
+    const rows = await listActivity(`fields/UserId eq ${Number(user.itemId)}`, 400).catch(() => []);
+    for (const c of rows.filter((r) => r.fields.Kind === 'comment').slice(0, 30)) await updateActivity(c.id, { UserName: 'Изтрит профил', UserId: null }).catch(() => {});
+    await deleteActivities(rows.filter((r) => r.fields.Kind !== 'comment').map((r) => r.id)).catch(() => {});
+  }
   await deleteUser(user.itemId);
   forgetSession(user.itemId);
   return { deleted: true };
