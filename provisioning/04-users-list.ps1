@@ -5,12 +5,12 @@
 
     .\04-users-list.ps1
 #>
-param([string] $SiteUrl = 'https://bulmaileu.sharepoint.com/sites/signali')
+param([string] $SiteUrl = 'https://bulmaileu.sharepoint.com/sites/signali', [switch] $NoConnect)
 $ErrorActionPreference = 'Stop'
 $G = 'https://graph.microsoft.com/v1.0'
 
 Import-Module Microsoft.Graph.Authentication
-Connect-MgGraph -UseDeviceCode -NoWelcome -ContextScope Process -Scopes 'Sites.Manage.All'
+if (-not $NoConnect) { Connect-MgGraph -UseDeviceCode -NoWelcome -ContextScope Process -Scopes 'Sites.Manage.All' }
 Write-Host "Signed in as $((Get-MgContext).Account)" -ForegroundColor Cyan
 
 function Invoke-Graph($method, $uri, $body) {
@@ -30,7 +30,10 @@ function New-ColumnDef($c) {
     'text'    { $def.text = @{ allowMultipleLines = $false; maxLength = 255 } }
     'number'  { $def.number = @{ decimalPlaces = 'none' } }
     'boolean' { $def.boolean = @{} }
-    'choice'  { $def.choice = @{ allowTextEntry = $false; displayAs = 'dropDownMenu'; choices = @($c.choices) } }
+    'choice'  {
+      $def.choice = @{ allowTextEntry = $false; displayAs = 'dropDownMenu'; choices = @($c.choices) }
+      if ($c.defaultFirst) { $def.defaultValue = @{ value = @($c.choices)[0] } }
+    }
   }
   return $def
 }

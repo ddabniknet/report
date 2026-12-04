@@ -1,12 +1,9 @@
-// Passwords (scrypt), sessions (HS256 JWT), signed OAuth state, one-time codes and rate limits.
-import { createHmac, randomBytes, randomInt, scrypt as scryptCb, timingSafeEqual } from 'node:crypto';
-import { promisify } from 'node:util';
+// Passwords (PBKDF2), sessions (HS256 JWT), signed OAuth state, one-time codes and rate limits.
+import { createHmac, randomBytes, randomInt, timingSafeEqual } from 'node:crypto';
 import { jwtVerify, SignJWT } from 'jose';
 import { HttpError } from './errors.js';
 
-const scrypt = promisify(scryptCb);
 const ISSUER = 'report.ddabnik.net';
-const SCRYPT = { N: 16384, r: 8, p: 1 };
 
 function secret() {
   const s = process.env.SESSION_SECRET || '';
@@ -16,21 +13,28 @@ function secret() {
 const key = () => new TextEncoder().encode(secret());
 
 /* ---------- Passwords ---------- */
+// PBKDF2-HMAC-SHA256 through WebCrypto: native on Node and on Cloudflare Workers (which caps it at 100 000 rounds).
+const ROUNDS = Number(process.env.PASSWORD_ROUNDS || 100_000);
+
+async function pbkdf2(password, salt, rounds, bytes = 32) {
+  const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(password.normalize('NFC')), 'PBKDF2', false, ['deriveBits']);
+  return Buffer.from(await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt, iterations: rounds }, key, bytes * 8));
+}
 
 export async function hashPassword(password) {
   const salt = randomBytes(16);
-  const hash = await scrypt(password.normalize('NFC'), salt, 64, SCRYPT);
-  return ['scrypt', SCRYPT.N, SCRYPT.r, SCRYPT.p, salt.toString('base64'), hash.toString('base64')].join('$');
+  const hash = await pbkdf2(password, salt, ROUNDS);
+  return ['pbkdf2-sha256', ROUNDS, salt.toString('base64'), hash.toString('base64')].join('$');
 }
 
 export async function verifyPassword(password, stored) {
-  const [alg, N, r, p, salt, hash] = String(stored || '').split('$');
-  if (alg !== 'scrypt' || !hash) {
-    await scrypt('dummy', 'dummy-salt', 64, SCRYPT); // same timing for unknown accounts
+  const [alg, rounds, salt, hash] = String(stored || '').split('$');
+  if (alg !== 'pbkdf2-sha256' || !hash) {
+    await pbkdf2('dummy', Buffer.alloc(16), ROUNDS); // same timing for unknown accounts
     return false;
   }
   const expected = Buffer.from(hash, 'base64');
-  const actual = await scrypt(password.normalize('NFC'), Buffer.from(salt, 'base64'), expected.length, { N: +N, r: +r, p: +p });
+  const actual = await pbkdf2(password, Buffer.from(salt, 'base64'), Number(rounds), expected.length);
   return timingSafeEqual(actual, expected);
 }
 
@@ -39,7 +43,8 @@ export async function verifyPassword(password, stored) {
 /** Session token for a "Потребители" item; `v` lets us revoke all sessions (password reset). */
 export function issueSession(item) {
   const f = item.fields;
-  return new SignJWT({ name: f.FullName || '', email: f.Email || '', prov: f.Provider, v: Number(f.TokenVersion || 0) })
+  const role = { 'Оператор': 'operator', 'Администратор': 'admin' }[f.Role] || 'citizen'; // shown in the UI only; the API checks SharePoint
+  return new SignJWT({ name: f.FullName || '', email: f.Email || '', prov: f.Provider, role, notify: f.NotifyByEmail !== false, v: Number(f.TokenVersion || 0) })
     .setProtectedHeader({ alg: 'HS256' })
     .setSubject(String(item.id))
     .setIssuer(ISSUER)

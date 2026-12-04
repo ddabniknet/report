@@ -9,10 +9,10 @@
 Гражданин ── регистрация / вход (имейл и парола, Google, Facebook, Microsoft)
    │
    ▼
-report.ddabnik.net  (GitHub Pages: web/)
+report.ddabnik.net  (GitHub Pages: web/)  +  /operator.html (операторски панел)
    │  карта (Leaflet + OpenStreetMap), форма, „Моите сигнали“
    ▼
-API (Node.js: api/) ── профили, проверка на входа, валидиране ──►  SharePoint
+API (Cloudflare Worker: api/, report-api.ddabnik.net) ── профили, проверка на входа, валидиране ──►  SharePoint
                                                                     ├─ списък „Сигнали“
                                                                     ├─ списък „Потребители“ (профили)
                                                                     └─ библиотека „Снимки на сигнали“

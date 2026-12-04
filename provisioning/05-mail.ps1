@@ -10,7 +10,9 @@
 #>
 param(
   [Parameter(Mandatory)] [string] $Mailbox,
-  [string] $AppId
+  [string] $AppId,
+  [string] $DisplayName = 'DDabnik.NET Signali (noreply)',
+  [switch] $NoConnect
 )
 $ErrorActionPreference = 'Stop'
 function Read-Utf8($p) { [System.IO.File]::ReadAllText((Resolve-Path $p), [System.Text.Encoding]::UTF8) }
@@ -22,13 +24,21 @@ if (-not $AppId) { $AppId = $settings.Values.GRAPH_CLIENT_ID }
 
 # Object id of the app's service principal in Entra.
 Import-Module Microsoft.Graph.Authentication
-Connect-MgGraph -UseDeviceCode -NoWelcome -ContextScope Process -Scopes 'Application.Read.All'
+if (-not $NoConnect) { Connect-MgGraph -UseDeviceCode -NoWelcome -ContextScope Process -Scopes 'Application.Read.All' }
 $sp = (Invoke-MgGraphRequest GET "https://graph.microsoft.com/v1.0/servicePrincipals?`$filter=appId eq '$AppId'&`$select=id,displayName").value[0]
 if (-not $sp) { throw "Service principal for $AppId not found." }
 
 Import-Module ExchangeOnlineManagement
-Connect-ExchangeOnline -Device -ShowBanner:$false
-$mbx = Get-EXOMailbox -Identity $Mailbox
+# Device-code sign-in needs PowerShell 7; Windows PowerShell 5.1 opens a normal sign-in window.
+if ($PSVersionTable.PSVersion.Major -ge 7) { Connect-ExchangeOnline -Device -ShowBanner:$false } else { Connect-ExchangeOnline -ShowBanner:$false }
+$mbx = Get-EXOMailbox -Identity $Mailbox -ErrorAction SilentlyContinue
+if (-not $mbx) {
+  Write-Host "Creating shared mailbox $Mailbox..."
+  $alias = ($Mailbox -split '@')[0] -replace '[^a-zA-Z0-9]', ''
+  New-Mailbox -Shared -Name $alias -DisplayName $DisplayName -Alias $alias -PrimarySmtpAddress $Mailbox | Out-Null
+  Start-Sleep -Seconds 20
+  $mbx = Get-EXOMailbox -Identity $Mailbox
+}
 $scopeName = 'Signals API - mailbox'
 
 if (-not (Get-ServicePrincipal -Identity $sp.id -ErrorAction SilentlyContinue)) {

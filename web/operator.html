@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="bg">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex">
+  <title>Операторски панел – Сигнали Д.Дъбник</title>
+  <meta name="theme-color" content="#0f2028">
+  <link rel="icon" href="/img/icon.gif">
+  <link rel="stylesheet" href="/src/style.css">
+  <link rel="stylesheet" href="/src/operator.css">
+</head>
+<body class="app op">
+  <header class="topbar">
+    <a class="brand" href="/" title="Към картата">
+      <img src="/img/icon.gif" alt="" width="40" height="40">
+      <span><strong>Оператори</strong><small>Сигнали · Община Долни Дъбник</small></span>
+    </a>
+    <nav class="op-tabs" id="op-tabs" hidden>
+      <button type="button" data-tab="signals" class="active">Сигнали</button>
+      <button type="button" data-tab="users" id="tab-users" hidden>Потребители</button>
+    </nav>
+    <nav class="account" id="account"></nav>
+  </header>
+
+  <div class="notice" id="notice" role="status" hidden></div>
+
+  <main id="gate" class="gate" hidden>
+    <div class="gate-card">
+      <h1>Операторски панел</h1>
+      <p id="gate-text">Влезте с профил, на който редакцията е дала роля „Оператор“ или „Администратор“.</p>
+      <button type="button" class="primary wide" id="gate-login">Вход</button>
+      <p class="muted"><a href="/">← Към картата на сигналите</a></p>
+    </div>
+  </main>
+
+  <main id="panel-signals" class="op-layout" hidden>
+    <section class="op-list">
+      <div class="op-filters">
+        <div class="stats" id="op-stats"></div>
+        <input type="search" id="q" placeholder="Търсене: №, текст, подател, имейл…" aria-label="Търсене">
+        <div class="filters">
+          <select id="f-status" aria-label="Статус"><option value="">Всички статуси</option></select>
+          <select id="f-category" aria-label="Категория"><option value="">Всички категории</option></select>
+          <select id="f-settlement" aria-label="Населено място"><option value="">Всички места</option></select>
+        </div>
+        <div class="filters two">
+          <select id="f-public" aria-label="Публикуване">
+            <option value="">Публикувани и непубликувани</option>
+            <option value="no">Само непубликувани (за преглед)</option>
+            <option value="yes">Само публикувани</option>
+          </select>
+          <button type="button" class="secondary small" id="reload">↻ Обнови</button>
+        </div>
+      </div>
+      <ol id="op-list" class="cards"></ol>
+    </section>
+    <section class="op-detail" id="op-detail">
+      <div class="empty">Изберете сигнал от списъка.</div>
+    </section>
+  </main>
+
+  <main id="panel-users" class="op-users" hidden>
+    <div class="op-filters">
+      <input type="search" id="uq" placeholder="Търсене по име или имейл…" aria-label="Търсене">
+    </div>
+    <div class="table-wrap">
+      <table class="tbl">
+        <thead><tr><th>№</th><th>Име</th><th>Имейл</th><th>Вход</th><th>Последен вход</th><th>Роля</th><th>Блокиран</th></tr></thead>
+        <tbody id="users-body"></tbody>
+      </table>
+    </div>
+  </main>
+
+  <!-- Вход (същият прозорец като на картата) -->
+  <dialog id="dlg-login" class="dialog narrow">
+    <header><h2 id="login-title">Вход</h2><button type="button" class="x" data-close aria-label="Затвори">×</button></header>
+    <div class="body">
+      <div class="tabs" id="auth-tabs" role="tablist">
+        <button type="button" role="tab" data-mode="login">Вход</button>
+        <button type="button" role="tab" data-mode="register">Регистрация</button>
+      </div>
+      <div id="auth-social">
+        <div id="login-options" class="login-options"></div>
+        <p class="divider"><span>или с имейл</span></p>
+      </div>
+      <form id="form-auth" class="auth-form">
+        <label data-show="register">Име и фамилия <input name="name" autocomplete="name" maxlength="80"></label>
+        <label data-show="login register verify forgot reset">Имейл <input name="email" type="email" autocomplete="email" maxlength="200" required></label>
+        <label data-show="verify reset">Код от имейла <input name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" class="code"></label>
+        <label data-show="login register reset">Парола
+          <span class="pw"><input name="password" type="password" minlength="8" maxlength="200"><button type="button" class="pw-toggle" aria-label="Покажи паролата">👁</button></span>
+          <small data-show="register reset">Поне 8 знака, с поне една буква и една цифра.</small></label>
+        <label class="check" data-show="register"><input type="checkbox" name="consent">
+          <span>Приемам <a href="/pravila.html" target="_blank">правилата</a> и <a href="/poveritelnost.html" target="_blank">политиката за поверителност</a>.</span></label>
+        <input name="website" class="hp" tabindex="-1" autocomplete="off" aria-hidden="true">
+        <p class="info" id="auth-info" role="status"></p>
+        <p class="error" id="auth-error" role="alert"></p>
+        <button type="submit" class="primary wide" id="auth-submit">Вход</button>
+        <button type="button" class="link" id="auth-forgot" data-show="login">Забравена парола?</button>
+      </form>
+    </div>
+  </dialog>
+
+  <script type="module" src="/src/operator.js"></script>
+</body>
+</html>

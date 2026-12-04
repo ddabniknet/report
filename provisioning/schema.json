@@ -88,6 +88,26 @@
         "name": "ReporterEmail",
         "displayName": "Имейл на подателя",
         "type": "text"
+      },
+      {
+        "name": "ShowReporter",
+        "displayName": "Името на подателя е публично",
+        "type": "boolean"
+      },
+      {
+        "name": "GpsAccuracy",
+        "displayName": "Точност на местоположението (м)",
+        "type": "number"
+      },
+      {
+        "name": "LocationSource",
+        "displayName": "Източник на местоположението",
+        "type": "choice",
+        "choices": [
+          "GPS",
+          "Карта"
+        ],
+        "source": "inline"
       }
     ]
   },
@@ -182,6 +202,23 @@
         "name": "LastLogin",
         "displayName": "Последен вход",
         "type": "text"
+      },
+      {
+        "name": "Role",
+        "displayName": "Роля",
+        "type": "choice",
+        "choices": [
+          "Гражданин",
+          "Оператор",
+          "Администратор"
+        ],
+        "defaultFirst": true,
+        "indexed": true
+      },
+      {
+        "name": "NotifyByEmail",
+        "displayName": "Известия по имейл",
+        "type": "boolean"
       }
     ]
   }

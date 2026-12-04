@@ -1,10 +1,9 @@
-import { readFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
+// Shared data is copied into src/data by scripts/copy-shared.mjs (runs before start/deploy).
+import catalogData from '../data/catalog.json' with { type: 'json' };
+import boundaryData from '../data/obshtina.json' with { type: 'json' };
 
-const dataDir = join(dirname(fileURLToPath(import.meta.url)), '..', 'data');
-export const catalog = JSON.parse(readFileSync(join(dataDir, 'catalog.json'), 'utf8'));
-const boundary = JSON.parse(readFileSync(join(dataDir, 'obshtina.geojson'), 'utf8')).features[0].geometry;
+export const catalog = catalogData;
+const boundary = boundaryData.features[0].geometry;
 
 const categoryNames = new Set(catalog.categories.map((c) => c.name));
 const settlements = new Set(catalog.settlements);
@@ -54,6 +53,9 @@ export function parseNewSignal(body) {
   if (!Number.isFinite(lat) || !Number.isFinite(lng)) throw new ValidationError('Отбележете мястото на картата.');
   if (!insideMunicipality(lat, lng)) throw new ValidationError('Мястото е извън Община Долни Дъбник.');
   if (body.consent !== true) throw new ValidationError('Необходимо е съгласие с правилата.');
+  // Accuracy (m) of the device location; null when the point was placed on the map by hand.
+  const acc = Number(body.accuracy);
+  const accuracy = body.accuracy != null && Number.isFinite(acc) && acc >= 0 && acc < 100000 ? Math.round(acc) : null;
 
   const photos = Array.isArray(body.photos) ? body.photos : [];
   if (photos.length > limits.maxPhotos) throw new ValidationError(`Най-много ${limits.maxPhotos} снимки.`);
@@ -75,6 +77,9 @@ export function parseNewSignal(body) {
       Address: address,
       Latitude: Math.round(lat * 1e6) / 1e6,
       Longitude: Math.round(lng * 1e6) / 1e6,
+      ShowReporter: body.showName === true,
+      LocationSource: accuracy !== null ? 'GPS' : 'Карта',
+      ...(accuracy !== null ? { GpsAccuracy: accuracy } : {}),
     },
     photos: decoded,
   };

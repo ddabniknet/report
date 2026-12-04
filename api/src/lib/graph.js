@@ -2,7 +2,6 @@
 // "Сигнали" and "Потребители" and the photo library. The app has Sites.Selected, so it can
 // only reach the one site it was granted in provisioning/02-graph-app.ps1.
 import { randomUUID } from 'node:crypto';
-import { readFileSync } from 'node:fs';
 import { importPKCS8, SignJWT } from 'jose';
 
 const GRAPH = 'https://graph.microsoft.com/v1.0';
@@ -19,7 +18,7 @@ let signingKey;
 /** Private key PEM from GRAPH_CERT_PRIVATE_KEY (hosting setting, "\n" allowed) or a file path (local dev). */
 function privateKeyPem() {
   if (process.env.GRAPH_CERT_PRIVATE_KEY) return process.env.GRAPH_CERT_PRIVATE_KEY.replace(/\\n/g, '\n');
-  return readFileSync(env('GRAPH_CERT_PRIVATE_KEY_PATH'), 'utf8');
+  return process.getBuiltinModule('node:fs').readFileSync(env('GRAPH_CERT_PRIVATE_KEY_PATH'), 'utf8');
 }
 
 /**
@@ -95,6 +94,7 @@ const drive = () => env('SP_DRIVE_ID');
 export const FIELDS = [
   'Title', 'Description', 'Category', 'Settlement', 'Address', 'Latitude', 'Longitude',
   'Status', 'IsPublic', 'PublicResponse', 'PhotoCount', 'ReporterId', 'Created', 'Modified',
+  'ShowReporter', 'ReporterName', 'ReporterEmail', 'InternalNotes', 'GpsAccuracy', 'LocationSource',
 ];
 
 /** Reads list items, following paging. `filter` is an OData filter on fields. */
@@ -140,6 +140,15 @@ export async function uploadPhoto(signalId, n, bytes, contentType) {
   });
 }
 
+/** Deletes the photo folder of a signal (ignores a missing folder). */
+export async function deletePhotos(signalId) {
+  try {
+    await graph('DELETE', `/drives/${drive()}/root:/${signalId}`);
+  } catch (err) {
+    if (!String(err.message).includes(' 404 ')) throw err;
+  }
+}
+
 /** Downloads a photo; Graph answers with a redirect that fetch follows. */
 export async function downloadPhoto(signalId, n) {
   return graph('GET', `/drives/${drive()}/root:/${signalId}/${n}.jpg:/content`, { raw: true });
@@ -153,6 +162,7 @@ const usersPath = () => `/sites/${site()}/lists/${usersList()}/items`;
 export const USER_FIELDS = [
   'Title', 'FullName', 'Email', 'Provider', 'EmailVerified', 'Blocked', 'PasswordHash', 'CodeHash',
   'CodeExpires', 'CodeAttempts', 'FailedLogins', 'LockedUntil', 'TokenVersion', 'LastLogin',
+  'Role', 'NotifyByEmail', 'Created',
 ];
 const userSelect = `fields($select=${USER_FIELDS.join(',')})`;
 
@@ -168,6 +178,20 @@ export async function findUserByKey(key) {
   });
   return page.value[0] || null;
 }
+
+/** All accounts (for the operators' panel). */
+export async function listUsers() {
+  let next = `${usersPath()}?${new URLSearchParams({ $expand: userSelect, $top: '999' })}`;
+  const items = [];
+  while (next && items.length < 50000) {
+    const page = await graph('GET', next);
+    items.push(...page.value);
+    next = page['@odata.nextLink'];
+  }
+  return items;
+}
+
+export const deleteUser = (id) => graph('DELETE', `${usersPath()}/${encodeURIComponent(id)}`);
 
 export const getUser = (id) => graph('GET', `${usersPath()}/${encodeURIComponent(id)}?$expand=${userSelect}`);
 export const createUser = (fields) => graph('POST', usersPath(), { json: { fields } });

@@ -8,3 +8,6 @@ api/src/data/
 !.vscode/extensions.json
 *.log
 .secrets/
+.dev.vars
+.wrangler/
+.wrangler-out/

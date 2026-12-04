@@ -61,6 +61,7 @@ function New-ColumnDef($c) {
         'categories'  { @($catalog.categories | ForEach-Object { $_.name }) }
         'settlements' { @($catalog.settlements) }
         'statuses'    { @($catalog.statuses | ForEach-Object { $_.name }) }
+        'inline'      { @($c.choices) }
       }
       $def.choice = @{ allowTextEntry = $false; displayAs = 'dropDownMenu'; choices = $values }
       if ($c.defaultFirst) { $def.defaultValue = @{ value = $values[0] } }

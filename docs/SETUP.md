@@ -1,25 +1,28 @@
 # Настройка на системата за сигнали – стъпка по стъпка
 
-## Текущо състояние (4.12.2026)
+## Текущо състояние (5.12.2026)
 
 | Стъпка | Състояние |
 |--------|-----------|
-| GitHub Pages, report.ddabnik.net | ✅ публикуван (HTTPS чака DNS промяна в Cloudflare: записът `report` да е „DNS only“) |
-| SharePoint сайт `https://bulmaileu.sharepoint.com/sites/signali`: „Сигнали“, „Снимки на сигнали“, **„Потребители“** | ✅ създадени със скриптове |
-| Достъп на кода до SharePoint (Sites.Selected, **сертификат**) | ✅ тествано |
-| Регистрация и вход с имейл и парола (профилите са в списъка „Потребители“) | ✅ тествано локално |
-| Вход с Microsoft акаунт | ✅ приложение „Сигнали Д.Дъбник – вход“ |
+| Сайт на **https://report.ddabnik.net** (GitHub Pages, HTTPS) | ✅ при всеки push в `main` |
+| API на **https://report-api.ddabnik.net/api** (Cloudflare Worker `ddabnik-signali`) | ✅ `cd api && npm run deploy` |
+| SharePoint: „Сигнали“, „Снимки на сигнали“, „Потребители“ (+ роли, публично име, GPS точност) | ✅ |
+| Регистрация с имейл и парола, вход с Microsoft | ✅ |
+| Операторски панел **/operator.html** (статуси, публикуване, отговори, потребители и роли) | ✅ |
+| Имейли от **noreply.report@ddabnik.net** (код при регистрация, забравена парола, известия за статус) | ⏳ `provisioning/05-mail.ps1`, после `MAIL_FROM` в `api/wrangler.toml` |
 | Вход с Google / Facebook | ⏳ стъпка 5: ключове от Google и Meta |
-| Потвърждаване на имейла с код, забравена парола | ⏳ стъпка 6: пощенска кутия за изпращане |
-| Сървър (API) в интернет | ⏳ стъпка 4: къде да работи |
 
-> **Без Azure.** Няма Azure Functions и Entra External ID. API-то е обикновен Node.js сървър (`api/server.mjs`),
-> а профилите на гражданите са в SharePoint списъка „Потребители“. Паролите са хеширани (scrypt), никога в чист вид.
+> **Без Azure.** Сайтът е в GitHub Pages (DNS записът `report` е „DNS only“), а API-то е Cloudflare Worker
+> на собствения поддомейн `report-api.ddabnik.net` (безплатният план стига; DNS записът и сертификатът се създават сами).
+> Профилите на гражданите са в SharePoint списъка „Потребители“; паролите са хеширани (PBKDF2-SHA256, 100 000 рунда).
+>
+> **Първи администратор:** регистрирайте се на сайта, после в SharePoint → „Потребители“ → вашия ред → **Роля = Администратор**.
+> След до 1 минута излезте и влезте отново – в менюто се появява „Операторски панел“. Оттам давате роли на други хора.
 >
 > **Пароли за приложения са забранени** от политиката на tenant-а bulmail.eu, затова кодът влиза в SharePoint със сертификат
 > (`.secrets/graph-app.key`, не е в git, важи до 3.12.2028). Нов сертификат:
 > `openssl req -x509 -newkey rsa:2048 -nodes -keyout .secrets/graph-app.key -out .secrets/graph-app.crt -days 730 -subj "/CN=signals-api-graph"`,
-> после `provisioning/03-cert-and-microsoft-login.ps1 -CertPath ..\.secrets\graph-app.crt`.
+> после `provisioning/03-cert-and-microsoft-login.ps1 -CertPath ..\.secrets\graph-app.crt` и `npx wrangler secret put GRAPH_CERT_PRIVATE_KEY < ..\.secrets\graph-app.key`.
 
 | # | Какво | Къде |
 |---|-------|------|
@@ -39,7 +42,7 @@
 ## 1. Уебсайт на report.ddabnik.net (GitHub Pages)
 
 1. GitHub репо → **Settings → Pages → Source: GitHub Actions**, **Custom domain:** `report.ddabnik.net`.
-2. DNS (Cloudflare): `CNAME report → ddabniknet.github.io`, **DNS only** (сиво облаче), иначе грешка 526.
+2. DNS (Cloudflare): `CNAME report → ddabniknet.github.io`, **DNS only** (сиво облаче), иначе грешка 526. ✅
 3. След като GitHub издаде сертификат → **Enforce HTTPS**.
 
 ## 2. SharePoint
@@ -63,34 +66,28 @@ cd provisioning
 Качва сертификата в приложението за достъп и създава „Сигнали Д.Дъбник – вход“ (вход с Outlook/Hotmail/служебен акаунт).
 За нов адрес на сайта добавете го в `-RedirectUris`.
 
-## 4. Сървър (API)
+## 4. Сървър (API) и сайт – Cloudflare Worker
 
-`api/` е самостоятелен Node.js 20+ сървър без външни услуги, освен Microsoft Graph:
+`api/wrangler.toml` описва Worker-а: API-то на `https://report-api.ddabnik.net/api`. В GitHub променливата `API_BASE` е същият адрес.
 ```bash
-cd api && npm ci --omit=dev && npm start      # слуша на PORT (по подразбиране 7071), адреси /api/...
+cd api
+npx wrangler login                 # веднъж, с акаунта, в който е ddabnik.net
+npm run deploy                     # качва API-то
 ```
-Работи на всеки хостинг с Node.js (VPS, хостинг на ddabnik.net, Render, Railway, Fly.io и др.) зад HTTPS.
+Обикновените настройки са в `[vars]` на `wrangler.toml`. Тайните се задават веднъж (стойностите не минават през git):
+```bash
+npx wrangler secret put GRAPH_CERT_PRIVATE_KEY < ../.secrets/graph-app.key
+node -e "process.stdout.write(require('crypto').randomBytes(48).toString('base64url'))" | npx wrangler secret put SESSION_SECRET
+npx wrangler secret put GOOGLE_CLIENT_SECRET      # след стъпка 5
+npx wrangler secret put FACEBOOK_APP_SECRET       # след стъпка 5
+```
+Смяната на `SESSION_SECRET` изкарва всички от профилите им. Логове: `npx wrangler tail`.
 
-Променливи на средата (стойностите са в `api/local.settings.json`):
-
-| Име | Бележка |
-|-----|---------|
-| `GRAPH_TENANT_ID`, `GRAPH_CLIENT_ID`, `GRAPH_CERT_THUMBPRINT` | достъп до SharePoint |
-| `GRAPH_CERT_PRIVATE_KEY` | съдържанието на `.secrets/graph-app.key` (или `GRAPH_CERT_PRIVATE_KEY_PATH` към файла) |
-| `SP_SITE_ID`, `SP_LIST_ID`, `SP_DRIVE_ID`, `SP_USERS_LIST_ID` | SharePoint |
-| `SESSION_SECRET` | случаен низ ≥ 32 знака; смяната му изкарва всички от профилите им |
-| `API_PUBLIC_URL` | публичният адрес на API-то, напр. `https://api.ddabnik.net/api` |
-| `SITE_ORIGINS` | `https://report.ddabnik.net` (+ `http://localhost:5173` за разработка) |
-| `MS_CLIENT_ID` | вход с Microsoft |
-| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | стъпка 5 |
-| `FACEBOOK_APP_ID`, `FACEBOOK_APP_SECRET` | стъпка 5 |
-| `MAIL_FROM` | стъпка 6 |
-
-После в GitHub: **Settings → Secrets and variables → Actions → Variables** → `API_BASE` = `API_PUBLIC_URL`, и **Actions → Website → Run workflow**.
+Същият код върви и на Node.js 20+ (`npm start`), ако някога се смени хостингът.
 
 ## 5. Вход с Google и Facebook
 
-Redirect адресите сочат към API-то (`<API_PUBLIC_URL>` от стъпка 4). За локална проба добавете и `http://localhost:7071/api/...`.
+Redirect адресите сочат към API-то: `<API_PUBLIC_URL>` = `https://report-api.ddabnik.net/api`. За локална проба добавете и `http://localhost:7071/api/...`.
 
 ### Google
 1. console.cloud.google.com → нов проект „Сигнали Д.Дъбник“.
@@ -100,27 +97,38 @@ Redirect адресите сочат към API-то (`<API_PUBLIC_URL>` от с
    <API_PUBLIC_URL>/auth/google/callback
    http://localhost:7071/api/auth/google/callback
    ```
-4. Client ID и Client secret → `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` в `api/local.settings.json`.
+4. Client ID → `GOOGLE_CLIENT_ID` в `api/wrangler.toml`; Client secret → `npx wrangler secret put GOOGLE_CLIENT_SECRET`; после `npm run deploy`.
 
 ### Facebook
 1. developers.facebook.com → **Create app** → *Authenticate and request data from users with Facebook Login*.
 2. **App settings → Basic**: Privacy Policy URL `https://report.ddabnik.net/poveritelnost.html`, *User data deletion* → `https://report.ddabnik.net/iztrivane.html`, категория, икона.
 3. **Facebook Login → Settings → Valid OAuth Redirect URIs:** `<API_PUBLIC_URL>/auth/facebook/callback` (localhost се допуска автоматично в режим Development).
 4. Permissions: `email`, `public_profile`. Превключете приложението в **Live**.
-5. App ID и App secret → `FACEBOOK_APP_ID`, `FACEBOOK_APP_SECRET`.
+5. App ID → `FACEBOOK_APP_ID` в `api/wrangler.toml`; App secret → `npx wrangler secret put FACEBOOK_APP_SECRET`; после `npm run deploy`.
 
 Бутоните „Вход с Google/Facebook“ се появяват сами, щом ключовете са зададени.
 
 ## 6. Имейли с кодове (потвърждаване на имейла, забравена парола)
 
-Създайте пощенска кутия, напр. споделена `signali@…` (без лиценз), и пуснете:
+Споделената кутия **noreply.report@ddabnik.net** вече съществува. Пуснете:
 ```powershell
-.\05-mail.ps1 -Mailbox signali@bulmail.eu
+.\05-mail.ps1 -Mailbox noreply.report@ddabnik.net
 ```
 Приложението получава право да изпраща **само от тази кутия** (Exchange RBAC for Applications). Прилага се до 1 час.
-Докато `MAIL_FROM` е празно, регистрацията с имейл работи **без** потвърждение и „Забравена парола“ не е налична.
+После задайте `MAIL_FROM = "noreply.report@ddabnik.net"` в `api/wrangler.toml` и `npm run deploy`. Докато `MAIL_FROM` е празно, регистрацията с имейл работи **без** потвърждение и „Забравена парола“ не е налична.
 
 ## 7. Работа на редакцията
+
+**Операторски панел: https://report.ddabnik.net/operator.html** (роля „Оператор“ или „Администратор“)
+- **За преглед:** нови непубликувани сигнали. Отворете, проверете текста и снимките, поправете при нужда.
+- **Статус** с един клик; **Публичен отговор** се вижда на картата и отива по имейл до подателя.
+- **Публикуван на картата** включва сигнала в публичната карта (до 1 минута).
+- **Вътрешни бележки** не се показват никъде публично.
+- Таб **Потребители** (само администратор): роли и блокиране.
+
+Същите данни могат да се редактират и директно в SharePoint (тогава не тръгват имейли до подателя).
+
+### Старият начин – директно в SharePoint
 
 ### Изгледи в списъка „Сигнали“ (SharePoint → списък → *Create new view*)
 - **За преглед:** филтър *Публикуван = Не* и *Статус = Нов*, сортиране по дата (най-новите първи).

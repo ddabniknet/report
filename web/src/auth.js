@@ -16,10 +16,10 @@ function decode(token) {
   return JSON.parse(new TextDecoder().decode(bytes));
 }
 
-function save(token) {
+export function save(token) {
   try {
     const p = decode(token);
-    session = { token, exp: p.exp * 1000, user: { name: p.name, email: p.email, provider: p.prov } };
+    session = { token, exp: p.exp * 1000, user: { name: p.name, email: p.email, provider: p.prov, role: p.role || 'citizen', notify: p.notify !== false } };
     localStorage.setItem(SESSION_KEY, token);
   } catch {
     session = null;

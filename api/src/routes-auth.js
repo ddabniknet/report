@@ -1,5 +1,5 @@
 // Sign-up / sign-in routes. Accounts live in the SharePoint list "Потребители" (lib/accounts.js).
-import { externalSignIn, forgotPassword, login, mailEnabled, register, resetPassword, verifyEmail } from './lib/accounts.js';
+import { deleteAccount, externalSignIn, forgotPassword, login, mailEnabled, register, resetPassword, updateProfile, verifyEmail } from './lib/accounts.js';
 import { requireUser, verifyMicrosoftToken } from './lib/auth.js';
 import { HttpError, ValidationError } from './lib/errors.js';
 import { clearCookie, finish, PROVIDERS, safeReturnUrl, startUrl } from './lib/oauth.js';
@@ -56,7 +56,22 @@ export const authRoutes = [
   {
     name: 'authMe', route: 'auth/me', methods: ['GET'],
     handler: async (request, context) => {
-      try { return json(200, await requireUser(request)); } catch (err) { return fail(context, err); }
+      try {
+        const { itemId, ...user } = await requireUser(request);
+        return json(200, user);
+      } catch (err) { return fail(context, err); }
+    },
+  },
+  {
+    name: 'authMeUpdate', route: 'auth/me', methods: ['PATCH'],
+    handler: async (request, context) => {
+      try { return json(200, await updateProfile(await requireUser(request), await body(request))); } catch (err) { return fail(context, err); }
+    },
+  },
+  {
+    name: 'authMeDelete', route: 'auth/me', methods: ['DELETE'],
+    handler: async (request, context) => {
+      try { return json(200, await deleteAccount(await requireUser(request))); } catch (err) { return fail(context, err); }
     },
   },
 

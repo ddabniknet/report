@@ -9,12 +9,17 @@
     "prestart": "npm run copy-shared",
     "start": "node server.mjs",
     "dev": "npm run copy-shared && node --watch server.mjs",
-    "test": "node --test test/*.test.js"
+    "test": "node --test test/*.test.js",
+    "deploy": "npm run copy-shared && wrangler deploy",
+    "dev:worker": "npm run copy-shared && wrangler dev"
   },
   "engines": {
     "node": ">=20"
   },
   "dependencies": {
     "jose": "^6.2.19"
+  },
+  "devDependencies": {
+    "wrangler": "^4.171.0"
   }
 }

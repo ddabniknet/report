@@ -2,7 +2,7 @@
 // Each sign-in method is its own account, keyed by Title: "email:<address>", "google:<sub>",
 // "facebook:<id>", "microsoft:<tid>:<oid>". Accounts are never merged by email, so nobody can take
 // over someone else's account by registering their address with another method.
-import { createUser, findUserByKey, getUser, sendMail, updateUser } from './graph.js';
+import { createUser, deleteUser, findUserByKey, getUser, listItems, sendMail, updateFields, updateUser } from './graph.js';
 import { AuthError, HttpError, ValidationError } from './errors.js';
 import { CODE_TTL_MS, codeHash, codeMatches, hashPassword, issueSession, newCode, readSession, verifyPassword } from './security.js';
 
@@ -11,6 +11,12 @@ const LOCK_MS = 15 * 60 * 1000;
 const MAX_CODE_ATTEMPTS = 5;
 
 export const mailEnabled = () => Boolean(process.env.MAIL_FROM);
+
+/** "Роля" in SharePoint -> role in code. Operators manage signals; administrators also manage accounts. */
+export const ROLE_OF = { 'Оператор': 'operator', 'Администратор': 'admin' };
+export const ROLE_NAME = { citizen: 'Гражданин', operator: 'Оператор', admin: 'Администратор' };
+export const roleOf = (f) => ROLE_OF[f?.Role] || 'citizen';
+const odata = (v) => `'${String(v).replace(/'/g, "''")}'`;
 
 const EMAIL_RE = /^[^\s@<>()[\]\\,;:"]+@[^\s@<>()[\]\\,;:"]+\.[a-z]{2,}$/i;
 export function normalizeEmail(email) {
@@ -32,7 +38,7 @@ const now = () => new Date().toISOString();
 async function signedIn(item) {
   await updateUser(item.id, { LastLogin: now(), FailedLogins: 0, LockedUntil: '' });
   const f = item.fields;
-  return { token: await issueSession(item), user: { name: f.FullName || '', email: f.Email || '', provider: f.Provider } };
+  return { token: await issueSession(item), user: { name: f.FullName || '', email: f.Email || '', provider: f.Provider, role: roleOf(f) } };
 }
 
 function assertActive(item) {
@@ -85,7 +91,7 @@ export async function register({ email, password, name, consent }) {
     await updateUser(item.id, fields);
     item = await getUser(item.id);
   } else {
-    item = await createUser({ Title: key, Email: mail, Provider: 'email', EmailVerified: false, Blocked: false, FailedLogins: 0, ...fields });
+    item = await createUser({ Title: key, Email: mail, Provider: 'email', EmailVerified: false, Blocked: false, FailedLogins: 0, Role: ROLE_NAME.citizen, NotifyByEmail: true, ...fields });
   }
   if (mailEnabled()) {
     await sendCode(item, 'verify');
@@ -158,7 +164,7 @@ export async function externalSignIn({ provider, subject, email, name, emailVeri
     item = await createUser({
       Title: key, Provider: provider, Email: String(email || '').toLowerCase().slice(0, 200),
       FullName: cleanName(name) || 'Гражданин', EmailVerified: Boolean(emailVerified),
-      Blocked: false, FailedLogins: 0, TokenVersion: 0,
+      Blocked: false, FailedLogins: 0, TokenVersion: 0, Role: ROLE_NAME.citizen, NotifyByEmail: true,
     });
   } else if (cleanName(name) && cleanName(name) !== item.fields.FullName) {
     await updateUser(item.id, { FullName: cleanName(name) });
@@ -189,5 +195,34 @@ export async function userFromSession(token) {
   const f = entry.item?.fields;
   if (!f || Number(f.TokenVersion || 0) !== Number(payload.v || 0)) throw new AuthError('Сесията е изтекла. Моля, влезте отново.');
   if (f.Blocked === true) throw new HttpError(403, 'Профилът е блокиран. Свържете се с редакцията на Д.Дъбник.НЕТ.');
-  return { id: `u${entry.item.id}`, provider: f.Provider, name: f.FullName || '', email: f.Email || '' };
+  return {
+    id: `u${entry.item.id}`, itemId: entry.item.id, provider: f.Provider, name: f.FullName || '', email: f.Email || '',
+    role: roleOf(f), notify: f.NotifyByEmail !== false, emailVerified: f.EmailVerified === true,
+  };
+}
+
+export const forgetSession = (itemId) => sessionCache.delete(String(itemId));
+
+/* ---------- Own profile ---------- */
+
+export async function updateProfile(user, { name, notifyByEmail }) {
+  const fields = {};
+  if (name !== undefined) {
+    const n = cleanName(name);
+    if (n.length < 2) throw new ValidationError('Въведете име (поне 2 знака).');
+    fields.FullName = n;
+  }
+  if (notifyByEmail !== undefined) fields.NotifyByEmail = notifyByEmail === true;
+  if (Object.keys(fields).length) await updateUser(user.itemId, fields);
+  forgetSession(user.itemId);
+  return signedIn(await getUser(user.itemId));
+}
+
+/** Deletes the account; the citizen's signals stay but lose the name and email. */
+export async function deleteAccount(user) {
+  const mine = await listItems(`fields/ReporterId eq ${odata(user.id)}`);
+  for (const s of mine) await updateFields(s.id, { ReporterName: '', ReporterEmail: '', ShowReporter: false, ReporterId: 'изтрит' });
+  await deleteUser(user.itemId);
+  forgetSession(user.itemId);
+  return { deleted: true };
 }

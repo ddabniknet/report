@@ -46,9 +46,9 @@ function setMode(next, info = '') {
 function renderSocial() {
   const cfg = authConfig();
   const buttons = [
-    cfg.google && ['google', 'Вход с Google', () => socialLogin('google')],
-    cfg.facebook && ['facebook', 'Вход с Facebook', () => socialLogin('facebook')],
-    cfg.microsoft && ['ms', 'Вход с Microsoft', microsoftLogin],
+    cfg.google && ['google', 'Продължи с Google', () => socialLogin('google')],
+    cfg.facebook && ['facebook', 'Продължи с Facebook', () => socialLogin('facebook')],
+    cfg.microsoft && ['ms', 'Продължи с Microsoft', microsoftLogin],
   ].filter(Boolean).map(([cls, text, go]) => {
     const b = document.createElement('button');
     b.type = 'button';
@@ -67,6 +67,11 @@ export function initLoginDialog(signedIn) {
     tab.addEventListener('click', () => setMode(tab.dataset.mode));
   }
   $('#auth-forgot').addEventListener('click', () => setMode('forgot'));
+  $('.pw-toggle').addEventListener('click', () => {
+    const show = f.password.type === 'password';
+    f.password.type = show ? 'text' : 'password';
+    $('.pw-toggle').setAttribute('aria-label', show ? 'Скрий паролата' : 'Покажи паролата');
+  });
 
   form.addEventListener('submit', async (e) => {
     e.preventDefault();

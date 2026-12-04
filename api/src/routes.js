@@ -2,10 +2,12 @@
 import { requireUser } from './lib/auth.js';
 import { HttpError } from './lib/errors.js';
 import { authRoutes } from './routes-auth.js';
+import { adminRoutes } from './routes-admin.js';
+import { signalReceived } from './lib/notify.js';
 import { createItem, downloadPhoto, getItem, listItems, updateFields, uploadPhoto } from './lib/graph.js';
 import { catalog, parseNewSignal, ValidationError } from './lib/validate.js';
 
-export const routes = [...authRoutes];
+export const routes = [...authRoutes, ...adminRoutes];
 
 const json = (status, body, extra = {}) => ({ status, jsonBody: body, headers: extra });
 
@@ -15,8 +17,8 @@ function fail(context, err) {
   return json(500, { error: 'Възникна грешка. Опитайте отново по-късно.' });
 }
 
-/** Public view of a signal: never includes reporter data. */
-function toPublic(item) {
+/** Public view of a signal: reporter data only when the citizen chose to show their name. */
+export function toPublic(item) {
   const f = item.fields;
   return {
     id: Number(item.id),
@@ -30,6 +32,8 @@ function toPublic(item) {
     status: f.Status,
     response: f.PublicResponse || '',
     photos: Number(f.PhotoCount || 0),
+    reporter: f.ShowReporter === true && f.ReporterName ? f.ReporterName : '',
+    accuracy: f.GpsAccuracy ?? null,
     created: f.Created,
     modified: f.Modified,
   };
@@ -39,6 +43,7 @@ const odata = (s) => `'${String(s).replace(/'/g, "''")}'`;
 
 // Public list is cached briefly so the map does not hit SharePoint on every visit.
 let publicCache = { at: 0, data: null };
+export const clearPublicCache = () => { publicCache = { at: 0, data: null }; };
 const PUBLIC_TTL = 60_000;
 
 routes.push({
@@ -70,7 +75,7 @@ routes.push({
     try {
       const user = await requireUser(request);
       const items = await listItems(`fields/ReporterId eq ${odata(user.id)}`);
-      return json(200, items.map((i) => ({ ...toPublic(i), isPublic: i.fields.IsPublic === true }))
+      return json(200, items.map((i) => ({ ...toPublic(i), isPublic: i.fields.IsPublic === true, showName: i.fields.ShowReporter === true }))
         .sort((a, b) => b.id - a.id), { 'cache-control': 'no-store' });
     } catch (err) {
       return fail(context, err);
@@ -118,6 +123,7 @@ routes.push({
       if (uploaded) await updateFields(item.id, { PhotoCount: uploaded });
 
       context.log(`Signal ${item.id} created`);
+      await signalReceived(item.id, { ...fields, ReporterId: user.id, ReporterName: user.name, ReporterEmail: user.email }, context);
       return json(201, { id: Number(item.id), photos: uploaded, photosFailed: photos.length - uploaded });
     } catch (err) {
       return fail(context, err);

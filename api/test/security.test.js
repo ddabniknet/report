@@ -6,7 +6,7 @@ const { codeHash, codeMatches, hashPassword, issueSession, readSession, readStat
 
 test('password hash verifies only the right password', async () => {
   const h = await hashPassword('Парола123');
-  assert.match(h, /^scrypt\$/);
+  assert.match(h, /^pbkdf2-sha256\$100000\$/);
   assert.equal(await verifyPassword('Парола123', h), true);
   assert.equal(await verifyPassword('парола123', h), false);
   assert.equal(await verifyPassword('x', ''), false);
