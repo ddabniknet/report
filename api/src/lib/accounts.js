@@ -226,3 +226,10 @@ export async function deleteAccount(user) {
   forgetSession(user.itemId);
   return { deleted: true };
 }
+
+/** A new session token with the profile's current name, role and settings (the old token may carry an outdated role). */
+export async function refreshSession(itemId) {
+  forgetSession(itemId);
+  const item = await getUser(itemId);
+  return { token: await issueSession(item), role: roleOf(item.fields) };
+}

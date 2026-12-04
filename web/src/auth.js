@@ -78,6 +78,15 @@ export async function initAuth() {
     if (res.ok) authCfg = await res.json();
   } catch { /* API unreachable: only the stored session is used */ }
 
+  // Refresh the stored session: the role or name may have changed since sign-in (e.g. made an operator).
+  if (session) {
+    try {
+      const res = await fetch(`${config.apiBase}/auth/me`, { headers: { authorization: `Bearer ${session.token}` } });
+      if (res.status === 401 || res.status === 403) logout();
+      else if (res.ok) { const me = await res.json(); if (me.token) save(me.token); }
+    } catch { /* offline: keep the stored session */ }
+  }
+
   // Back from Microsoft.
   if (authCfg.microsoft && sessionStorage.getItem(MS_PENDING)) {
     sessionStorage.removeItem(MS_PENDING);

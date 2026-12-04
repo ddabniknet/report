@@ -1,5 +1,5 @@
 // Sign-up / sign-in routes. Accounts live in the SharePoint list "Потребители" (lib/accounts.js).
-import { deleteAccount, externalSignIn, forgotPassword, login, mailEnabled, register, resetPassword, updateProfile, verifyEmail } from './lib/accounts.js';
+import { deleteAccount, externalSignIn, forgotPassword, login, mailEnabled, refreshSession, register, resetPassword, updateProfile, verifyEmail } from './lib/accounts.js';
 import { requireUser, verifyMicrosoftToken } from './lib/auth.js';
 import { HttpError, ValidationError } from './lib/errors.js';
 import { clearCookie, finish, PROVIDERS, safeReturnUrl, startUrl } from './lib/oauth.js';
@@ -58,7 +58,7 @@ export const authRoutes = [
     handler: async (request, context) => {
       try {
         const { itemId, ...user } = await requireUser(request);
-        return json(200, user);
+        return json(200, { ...user, ...(await refreshSession(itemId)) });
       } catch (err) { return fail(context, err); }
     },
   },
