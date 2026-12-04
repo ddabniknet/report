@@ -97,10 +97,35 @@
 
   <!-- Вход -->
   <dialog id="dlg-login" class="dialog narrow">
-    <header><h2>Вход</h2><button type="button" class="x" data-close aria-label="Затвори">×</button></header>
+    <header><h2 id="login-title">Вход</h2><button type="button" class="x" data-close aria-label="Затвори">×</button></header>
     <div class="body">
-      <p class="meta">Входът е нужен, за да подадете сигнал и да следите статуса му. Името и имейлът ви не се публикуват.</p>
-      <div id="login-options" class="login-options"></div>
+      <p class="meta">Профилът е нужен, за да подадете сигнал и да следите статуса му. Името и имейлът ви не се публикуват.</p>
+      <div class="tabs" id="auth-tabs" role="tablist">
+        <button type="button" role="tab" data-mode="login">Вход</button>
+        <button type="button" role="tab" data-mode="register">Регистрация</button>
+      </div>
+      <form id="form-auth" class="auth-form">
+        <label data-show="register">Име и фамилия
+          <input name="name" autocomplete="name" maxlength="80"></label>
+        <label data-show="login register verify forgot reset">Имейл
+          <input name="email" type="email" autocomplete="email" maxlength="200" required></label>
+        <label data-show="verify reset">Код от имейла
+          <input name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6"></label>
+        <label data-show="login register reset">Парола
+          <input name="password" type="password" minlength="8" maxlength="200">
+          <small data-show="register reset">Поне 8 знака, с поне една буква и една цифра.</small></label>
+        <label class="check" data-show="register"><input type="checkbox" name="consent">
+          <span>Приемам <a href="pravila.html" target="_blank">правилата</a> и <a href="poveritelnost.html" target="_blank">политиката за поверителност</a>.</span></label>
+        <input name="website" class="hp" tabindex="-1" autocomplete="off" aria-hidden="true">
+        <p class="meta" id="auth-info" role="status"></p>
+        <p class="error" id="auth-error" role="alert"></p>
+        <button type="submit" class="primary" id="auth-submit">Вход</button>
+        <button type="button" class="link" id="auth-forgot" data-show="login">Забравена парола?</button>
+      </form>
+      <div id="auth-social">
+        <p class="divider"><span>или</span></p>
+        <div id="login-options" class="login-options"></div>
+      </div>
     </div>
   </dialog>
 

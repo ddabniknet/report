@@ -1,6 +1,6 @@
-// Minimal Microsoft Graph client (app-only, client credentials) for the SharePoint
-// list "Сигнали" and the photo library. The app has Sites.Selected, so it can only
-// reach the one site it was granted in provisioning/02-graph-app.ps1.
+// Minimal Microsoft Graph client (app-only, client credentials) for the SharePoint lists
+// "Сигнали" and "Потребители" and the photo library. The app has Sites.Selected, so it can
+// only reach the one site it was granted in provisioning/02-graph-app.ps1.
 import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { importPKCS8, SignJWT } from 'jose';
@@ -16,7 +16,7 @@ function env(name) {
 
 let signingKey;
 
-/** Private key PEM from GRAPH_CERT_PRIVATE_KEY (Azure setting, "\n" allowed) or a file path (local dev). */
+/** Private key PEM from GRAPH_CERT_PRIVATE_KEY (hosting setting, "\n" allowed) or a file path (local dev). */
 function privateKeyPem() {
   if (process.env.GRAPH_CERT_PRIVATE_KEY) return process.env.GRAPH_CERT_PRIVATE_KEY.replace(/\\n/g, '\n');
   return readFileSync(env('GRAPH_CERT_PRIVATE_KEY_PATH'), 'utf8');
@@ -143,4 +143,42 @@ export async function uploadPhoto(signalId, n, bytes, contentType) {
 /** Downloads a photo; Graph answers with a redirect that fetch follows. */
 export async function downloadPhoto(signalId, n) {
   return graph('GET', `/drives/${drive()}/root:/${signalId}/${n}.jpg:/content`, { raw: true });
+}
+
+/* ---------- "Потребители" (citizen accounts) ---------- */
+
+const usersList = () => env('SP_USERS_LIST_ID');
+const usersPath = () => `/sites/${site()}/lists/${usersList()}/items`;
+
+export const USER_FIELDS = [
+  'Title', 'FullName', 'Email', 'Provider', 'EmailVerified', 'Blocked', 'PasswordHash', 'CodeHash',
+  'CodeExpires', 'CodeAttempts', 'FailedLogins', 'LockedUntil', 'TokenVersion', 'LastLogin',
+];
+const userSelect = `fields($select=${USER_FIELDS.join(',')})`;
+
+/** Finds an account by its unique login key (Title), e.g. "email:ivan@abv.bg" or "google:1234". */
+export async function findUserByKey(key) {
+  const params = new URLSearchParams({
+    $expand: userSelect,
+    $filter: `fields/Title eq '${String(key).replace(/'/g, "''")}'`,
+    $top: '2',
+  });
+  const page = await graph('GET', `${usersPath()}?${params}`, {
+    headers: { prefer: 'HonorNonIndexedQueriesWarningMayFailRandomly' },
+  });
+  return page.value[0] || null;
+}
+
+export const getUser = (id) => graph('GET', `${usersPath()}/${encodeURIComponent(id)}?$expand=${userSelect}`);
+export const createUser = (fields) => graph('POST', usersPath(), { json: { fields } });
+export const updateUser = (id, fields) => graph('PATCH', `${usersPath()}/${encodeURIComponent(id)}/fields`, { json: fields });
+
+/** Sends a plain-text email from MAIL_FROM (needs the Exchange "Application Mail.Send" role for that mailbox). */
+export async function sendMail(to, subject, text) {
+  return graph('POST', `/users/${encodeURIComponent(env('MAIL_FROM'))}/sendMail`, {
+    json: {
+      message: { subject, body: { contentType: 'Text', content: text }, toRecipients: [{ emailAddress: { address: to } }] },
+      saveToSentItems: false,
+    },
+  });
 }

@@ -165,4 +165,20 @@ select, input, textarea {
   background-image: linear-gradient(#f25022,#f25022), linear-gradient(#7fba00,#7fba00), linear-gradient(#00a4ef,#00a4ef), linear-gradient(#ffb900,#ffb900);
   background-size: 11px 11px; background-position: 0 0, 13px 0, 0 13px, 13px 13px;
 }
-.login-option.ext::before { content: '👤'; font-size: 22px; line-height: 24px; }
+.login-option.google::before {
+  background-image: conic-gradient(from -45deg, #ea4335 0 25%, #fbbc05 0 50%, #34a853 0 75%, #4285f4 0);
+  border-radius: 50%; -webkit-mask: radial-gradient(circle, transparent 5px, #000 6px); mask: radial-gradient(circle, transparent 5px, #000 6px);
+}
+.login-option.facebook::before { content: 'f'; background: #1877f2; color: #fff; border-radius: 50%; font: 700 18px/26px var(--sans); text-align: center; }
+
+.tabs { display: grid; grid-template-columns: 1fr 1fr; border-bottom: 2px solid var(--line); }
+.tabs button { background: none; border: 0; border-radius: 0; padding: 10px; font-weight: 600; color: var(--muted); border-bottom: 3px solid transparent; margin-bottom: -2px; }
+.tabs button.active { color: var(--navy); border-bottom-color: var(--sand); }
+.dialog .auth-form { display: grid; gap: 12px; }
+.auth-form .link { justify-self: start; }
+.auth-form #auth-info:empty, .auth-form .error:empty { display: none; }
+.hp { position: absolute; left: -9999px; width: 1px; height: 1px; opacity: 0; }
+.divider { display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: .85rem; margin: 4px 0 10px; }
+.divider::before, .divider::after { content: ''; flex: 1; border-top: 1px solid var(--line); }
+#auth-social.none { display: none; }
+[hidden] { display: none !important; }

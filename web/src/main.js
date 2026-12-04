@@ -1,8 +1,9 @@
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import { createSignal, fetchMySignals, fetchPublicSignals, photoUrl } from './api.js';
-import { availableProviders, currentAccount, initAuth, login, logout } from './auth.js';
-import { apiReady, catalog, categoryByName, loginReady, statusByName } from './config.js';
+import { currentUser, initAuth, logout } from './auth.js';
+import { apiReady, catalog, categoryByName, statusByName } from './config.js';
+import { initLoginDialog, openLogin } from './login.js';
 import { prepareJpeg } from './photos.js';
 
 const $ = (sel) => document.querySelector(sel);
@@ -118,35 +119,25 @@ async function loadSignals() {
 
 function renderAccount() {
   const nav = $('#account');
-  const acc = currentAccount();
-  if (!loginReady) return nav.replaceChildren();
-  if (acc) {
-    nav.replaceChildren(...[
-      el('span', { class: 'who' }, acc.name || acc.username || 'Профил'),
-      apiReady && el('button', { type: 'button', class: 'secondary small', onclick: openMine }, 'Моите сигнали'),
-      el('button', { type: 'button', class: 'link small', onclick: logout }, 'Изход')].filter(Boolean));
+  const user = currentUser();
+  if (!apiReady) return nav.replaceChildren();
+  if (user) {
+    nav.replaceChildren(
+      el('span', { class: 'who', title: user.email || '' }, user.name || user.email || 'Профил'),
+      el('button', { type: 'button', class: 'secondary small', onclick: openMine }, 'Моите сигнали'),
+      el('button', { type: 'button', class: 'link small', onclick: () => { logout(); renderAccount(); notice('Излязохте от профила си.', 'info'); } }, 'Изход'));
   } else {
-    nav.replaceChildren(el('button', { type: 'button', class: 'primary small', onclick: openLogin }, 'Вход / Регистрация'));
+    nav.replaceChildren(el('button', { type: 'button', class: 'primary small', onclick: () => openLogin() }, 'Вход / Регистрация'));
   }
 }
 
-const PROVIDER_LABELS = {
-  microsoft: { text: 'Вход с Microsoft', hint: 'Outlook, Hotmail, Live, Xbox или служебен/училищен акаунт', cls: 'ms' },
-  external: { text: 'Вход с Google, Facebook или имейл', hint: 'Нов профил се създава при първия вход', cls: 'ext' },
-};
+let wantsNew = false;
 
-function openLogin() {
-  // MSAL needs Web Crypto, which browsers expose only over https (or on localhost).
-  if (!window.isSecureContext) {
-    $('#login-options').replaceChildren(el('p', { class: 'error' },
-      'Входът работи само през защитена връзка. Отворете ', el('a', { href: 'https://' + location.host + location.pathname }, 'https://' + location.host), '.'));
-    return $('#dlg-login').showModal();
-  }
-  $('#login-options').replaceChildren(...availableProviders.map((p) =>
-    el('button', { type: 'button', class: `login-option ${PROVIDER_LABELS[p].cls}`, onclick: () => login(p) },
-      el('strong', {}, PROVIDER_LABELS[p].text),
-      el('small', {}, PROVIDER_LABELS[p].hint))));
-  $('#dlg-login').showModal();
+function signedIn(isNew) {
+  renderAccount();
+  notice(isNew ? 'Профилът е създаден. Добре дошли!' : `Здравейте, ${currentUser()?.name || ''}!`, 'success');
+  sessionStorage.removeItem('afterLogin');
+  if (wantsNew) { wantsNew = false; openNew(); }
 }
 
 async function openMine() {
@@ -205,12 +196,12 @@ function setPick(lat, lng) {
 }
 
 async function openNew() {
-  if (!loginReady) return notice('Системата все още се настройва. Подаването на сигнали ще бъде отворено скоро.', 'info');
-  if (!currentAccount()) {
-    location.hash = 'nov';
+  if (!apiReady) return notice('Системата все още се настройва. Подаването на сигнали ще бъде отворено скоро.', 'info');
+  if (!currentUser()) {
+    wantsNew = true;
+    sessionStorage.setItem('afterLogin', '#nov'); // survives Google / Facebook / Microsoft redirects
     return openLogin();
   }
-  if (!apiReady) return notice('Вие сте влезли успешно. Подаването на сигнали ще бъде отворено съвсем скоро.', 'info');
   $('#dlg-new').showModal();
   if (!pickMap) {
     pickMap = L.map('pick-map').setView(map.getCenter(), Math.max(map.getZoom(), 12));
@@ -309,15 +300,18 @@ for (const dlg of document.querySelectorAll('dialog')) {
 
 /* ---------- Start ---------- */
 
+initLoginDialog(signedIn);
+
 (async () => {
-  if (!apiReady) notice('Системата за сигнали се настройва. Вече можете да влезете или да се регистрирате; подаването на сигнали ще бъде отворено скоро.', 'info');
-  if (window.isSecureContext) await initAuth().catch((e) => console.warn('Auth init failed', e));
-  renderAccount();
-  await loadSignals();
-  const after = sessionStorage.getItem('afterLogin');
-  sessionStorage.removeItem('afterLogin');
-  if ((after === '#nov' || location.hash === '#nov') && currentAccount()) {
-    history.replaceState(null, '', location.pathname);
-    openNew();
+  if (!apiReady) {
+    notice('Системата за сигнали се настройва. Скоро ще можете да се регистрирате и да подавате сигнали.', 'info');
+    return;
   }
+  const { user, error } = await initAuth();
+  renderAccount();
+  const after = sessionStorage.getItem('afterLogin');
+  if (user || error) sessionStorage.removeItem('afterLogin');
+  if (error) openLogin(error);
+  else if (after === '#nov' && user) openNew();
+  await loadSignals();
 })();

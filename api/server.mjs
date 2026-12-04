@@ -1,22 +1,26 @@
-// Local API without Azure Functions Core Tools: serves the same route table (src/routes.js)
-// on http://localhost:7071/api with the settings from local.settings.json.
-//   npm run dev
-import { readFileSync } from 'node:fs';
+// The signals API: a plain Node.js HTTP server (no framework, no cloud vendor runtime).
+// Serves the route table in src/routes.js under /api. Settings come from environment variables;
+// for local work they are read from local.settings.json when it exists.
+//   npm start        (production)     npm run dev   (restarts on file changes)
+import { existsSync, readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 
-const settingsUrl = new URL('../local.settings.json', import.meta.url);
-const { Values = {}, Host = {} } = JSON.parse(readFileSync(settingsUrl, 'utf8'));
-for (const [k, v] of Object.entries(Values)) if (process.env[k] === undefined) process.env[k] = v;
+const settingsUrl = new URL('./local.settings.json', import.meta.url);
+if (existsSync(settingsUrl)) {
+  const { Values = {} } = JSON.parse(readFileSync(settingsUrl, 'utf8'));
+  for (const [k, v] of Object.entries(Values)) if (process.env[k] === undefined) process.env[k] = v;
+}
 
-const { routes } = await import('../src/routes.js');
+const { routes } = await import('./src/routes.js');
+const { siteOrigins } = await import('./src/lib/oauth.js');
 
 const PORT = Number(process.env.PORT || 7071);
-const ORIGINS = new Set(['http://localhost:5173', 'http://127.0.0.1:5173', ...String(Host.CORS || '').split(',').filter(Boolean)]);
+const ORIGINS = new Set([...siteOrigins(), 'http://127.0.0.1:5173']);
 const MAX_BODY = 12 * 1024 * 1024;
 
 const compiled = routes.map((r) => ({
   ...r,
-  regex: new RegExp('^/api/' + r.route.replace(/\{(\w+)(?::int)?\}/g, (_, name) => `(?<${name}>\\d+)`) + '/?$'),
+  regex: new RegExp('^/api/' + r.route.replace(/\{(\w+)(:int)?\}/g, (_, name, int) => `(?<${name}>${int ? '\\d+' : '[a-z]+'})`) + '/?$'),
 }));
 
 const context = {
@@ -59,6 +63,7 @@ createServer(async (req, res) => {
     const request = {
       method: req.method,
       url: url.href,
+      ip: req.socket.remoteAddress,
       params,
       query: url.searchParams,
       headers: new Headers(Object.entries(req.headers).filter(([, v]) => typeof v === 'string')),

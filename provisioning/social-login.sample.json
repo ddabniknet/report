@@ -1,4 +1,0 @@
-{
-  "google":   { "clientId": "....apps.googleusercontent.com", "clientSecret": "GOCSPX-..." },
-  "facebook": { "appId": "1234567890", "appSecret": "..." }
-}

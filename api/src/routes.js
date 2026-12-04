@@ -1,15 +1,16 @@
-// Route table shared by the Azure Functions entry (src/functions/signals.js) and the local dev server.
-import { AuthError, requireUser } from './lib/auth.js';
+// Route table of the API (served by server.mjs).
+import { requireUser } from './lib/auth.js';
+import { HttpError } from './lib/errors.js';
+import { authRoutes } from './routes-auth.js';
 import { createItem, downloadPhoto, getItem, listItems, updateFields, uploadPhoto } from './lib/graph.js';
 import { catalog, parseNewSignal, ValidationError } from './lib/validate.js';
 
-export const routes = [];
+export const routes = [...authRoutes];
 
 const json = (status, body, extra = {}) => ({ status, jsonBody: body, headers: extra });
 
 function fail(context, err) {
-  if (err instanceof AuthError) return json(401, { error: err.message });
-  if (err instanceof ValidationError) return json(400, { error: err.message });
+  if (err instanceof HttpError) return json(err.status, { error: err.message });
   context.error(err);
   return json(500, { error: 'Възникна грешка. Опитайте отново по-късно.' });
 }

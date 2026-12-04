@@ -1,78 +1,43 @@
-// Validates citizens' access tokens. Two sign-in providers are accepted:
-//  - "microsoft": Microsoft identity platform, personal + work/school accounts (MS_CLIENT_ID)
-//  - "external":  Microsoft Entra External ID - email, Google, Facebook (CIAM_* settings)
-// A provider is active only when its settings are present.
-import { createRemoteJWKSet, decodeJwt, jwtVerify } from 'jose';
+// Who is calling: our own session token (issued after sign-in, see accounts.js), plus the check of
+// Microsoft access tokens that the website exchanges for a session (POST /auth/microsoft).
+import { createRemoteJWKSet, jwtVerify } from 'jose';
+import { userFromSession } from './accounts.js';
+import { AuthError } from './errors.js';
 
-const SCOPE = 'Signals.Write';
-const jwksCache = new Map();
-const jwks = (url) => {
-  if (!jwksCache.has(url)) jwksCache.set(url, createRemoteJWKSet(new URL(url)));
-  return jwksCache.get(url);
-};
-
-function providers() {
-  const list = [];
-  const ms = process.env.MS_CLIENT_ID;
-  if (ms) {
-    list.push({
-      name: 'microsoft',
-      audience: [ms, `api://${ms}`],
-      // Multi-tenant: issuer carries the account's tenant id (consumers tenant for personal accounts).
-      issuerOf: (p) => /^https:\/\/login\.microsoftonline\.com\/[0-9a-f-]{36}\/v2\.0$/.test(p.iss) &&
-        p.tid && p.iss === `https://login.microsoftonline.com/${p.tid}/v2.0` ? p.iss : null,
-      jwks: 'https://login.microsoftonline.com/common/discovery/v2.0/keys',
-    });
-  }
-  const { CIAM_TENANT_ID: tid, CIAM_TENANT_SUBDOMAIN: sub, CIAM_CLIENT_ID: cid } = process.env;
-  if (tid && sub && cid) {
-    const iss = `https://${tid}.ciamlogin.com/${tid}/v2.0`;
-    list.push({
-      name: 'external',
-      audience: [cid, `api://${cid}`],
-      issuerOf: (p) => (p.iss === iss ? iss : null),
-      jwks: `https://${sub}.ciamlogin.com/${tid}/discovery/v2.0/keys`,
-    });
-  }
-  if (!list.length) throw new Error('No sign-in provider configured (MS_CLIENT_ID or CIAM_*)');
-  return list;
-}
-
-export class AuthError extends Error {}
+export { AuthError };
 
 /**
  * Returns the signed-in citizen, or throws AuthError.
- * The id is prefixed with the provider so ids from different providers never collide.
  * @returns {Promise<{id: string, name: string, email: string, provider: string}>}
  */
 export async function requireUser(request) {
-  const header = request.headers.get('authorization') || '';
-  const match = header.match(/^Bearer\s+(.+)$/i);
+  const match = (request.headers.get('authorization') || '').match(/^Bearer\s+(.+)$/i);
   if (!match) throw new AuthError('Липсва вход.');
-  const token = match[1];
+  return userFromSession(match[1]);
+}
 
-  let unverified;
-  try { unverified = decodeJwt(token); } catch { throw new AuthError('Невалиден вход.'); }
+const msJwks = createRemoteJWKSet(new URL('https://login.microsoftonline.com/common/discovery/v2.0/keys'));
 
-  for (const p of providers()) {
-    const issuer = p.issuerOf(unverified);
-    if (!issuer) continue;
-    let payload;
-    try {
-      ({ payload } = await jwtVerify(token, jwks(p.jwks), { issuer, audience: p.audience, clockTolerance: 60 }));
-    } catch {
-      throw new AuthError('Невалиден или изтекъл вход. Моля, влезте отново.');
-    }
-    if (!String(payload.scp || '').split(' ').includes(SCOPE)) {
-      throw new AuthError('Липсва разрешение за подаване на сигнали.');
-    }
-    const subject = payload.oid ? `${payload.tid || ''}:${payload.oid}` : String(payload.sub);
-    return {
-      id: `${p.name}:${subject}`,
-      provider: p.name,
-      name: String(payload.name || '').slice(0, 120),
-      email: String(payload.email || payload.preferred_username || '').slice(0, 200),
-    };
+/** Verifies an access token for our "Сигнали Д.Дъбник – вход" app (personal and work/school accounts). */
+export async function verifyMicrosoftToken(token) {
+  const ms = process.env.MS_CLIENT_ID;
+  if (!ms) throw new AuthError('Входът с Microsoft не е включен.');
+  let payload;
+  try {
+    ({ payload } = await jwtVerify(String(token || ''), msJwks, { audience: [ms, `api://${ms}`], clockTolerance: 60 }));
+  } catch {
+    throw new AuthError('Входът с Microsoft не беше успешен. Опитайте отново.');
   }
-  throw new AuthError('Входът е от непознат доставчик.');
+  // Multi-tenant: the issuer must be the account's own tenant.
+  if (!payload.tid || payload.iss !== `https://login.microsoftonline.com/${payload.tid}/v2.0`) {
+    throw new AuthError('Входът с Microsoft не беше успешен. Опитайте отново.');
+  }
+  if (!String(payload.scp || '').split(' ').includes('Signals.Write')) throw new AuthError('Липсва разрешение.');
+  return {
+    provider: 'microsoft',
+    subject: `${payload.tid}:${payload.oid}`,
+    name: payload.name,
+    email: payload.email || payload.preferred_username,
+    emailVerified: false,
+  };
 }

@@ -1,84 +1,121 @@
-// Citizen sign-in. Two providers, one active at a time (remembered in localStorage):
-//  - "microsoft": personal Microsoft accounts (Outlook, Hotmail, Xbox) and work/school accounts
-//  - "external":  Microsoft Entra External ID - email + password, Google, Facebook
-import { InteractionRequiredAuthError, PublicClientApplication } from '@azure/msal-browser';
+// Citizen sign-in. Accounts are kept by our API in the SharePoint list "Потребители";
+// the API issues a session token after any of these:
+//  - email + password (registration with a code sent by email, when the API has mail configured)
+//  - Google / Facebook  (the API runs the OAuth flow and returns to the site with #session=<token>)
+//  - Microsoft          (MSAL here, then the Microsoft token is exchanged at POST /auth/microsoft)
 import { config } from './config.js';
 
-const PROVIDER_KEY = 'signals.authProvider';
-const redirectUri = window.location.origin + '/';
+const SESSION_KEY = 'signals.session';
+const MS_PENDING = 'signals.msLogin';
+let session = null; // { token, user: { name, email, provider }, exp }
+let authCfg = { email: true, google: false, facebook: false, microsoft: null, emailVerification: false };
 
-const providerConfigs = {
-  microsoft: config.msClientId && {
-    clientId: config.msClientId,
-    authority: 'https://login.microsoftonline.com/common',
-    scopes: [`api://${config.msClientId}/Signals.Write`],
-  },
-  external: config.ciamSubdomain && config.clientId && {
-    clientId: config.clientId,
-    authority: `https://${config.ciamSubdomain}.ciamlogin.com/`,
-    knownAuthorities: [`${config.ciamSubdomain}.ciamlogin.com`],
-    scopes: [`api://${config.clientId}/Signals.Write`],
-  },
-};
+function decode(token) {
+  const part = token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
+  const bytes = Uint8Array.from(atob(part), (c) => c.charCodeAt(0));
+  return JSON.parse(new TextDecoder().decode(bytes));
+}
 
-/** Providers that are configured, in display order. */
-export const availableProviders = Object.keys(providerConfigs).filter((k) => providerConfigs[k]);
+function save(token) {
+  try {
+    const p = decode(token);
+    session = { token, exp: p.exp * 1000, user: { name: p.name, email: p.email, provider: p.prov } };
+    localStorage.setItem(SESSION_KEY, token);
+  } catch {
+    session = null;
+  }
+  return session?.user || null;
+}
+
+async function post(path, body) {
+  const res = await fetch(`${config.apiBase}/auth/${path}`, {
+    method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || `Грешка ${res.status}`);
+  if (data.token) save(data.token);
+  return data;
+}
 
 let msal = null;
-let active = null;
-
-async function client(name) {
-  if (active === name && msal) return msal;
-  const c = providerConfigs[name];
+async function msalClient() {
+  if (msal) return msal;
+  const { PublicClientApplication } = await import('@azure/msal-browser');
   msal = new PublicClientApplication({
     auth: {
-      clientId: c.clientId,
-      authority: c.authority,
-      knownAuthorities: c.knownAuthorities,
-      redirectUri,
-      postLogoutRedirectUri: redirectUri,
+      clientId: authCfg.microsoft,
+      authority: 'https://login.microsoftonline.com/common',
+      redirectUri: window.location.origin + '/',
     },
-    cache: { cacheLocation: 'localStorage' },
+    cache: { cacheLocation: 'sessionStorage' },
   });
   await msal.initialize();
-  active = name;
   return msal;
 }
+const msScopes = () => [`api://${authCfg.microsoft}/Signals.Write`];
 
+/**
+ * Restores the session and finishes any sign-in that came back by redirect.
+ * @returns {Promise<{user: object|null, error: string|null}>}
+ */
 export async function initAuth() {
-  if (!availableProviders.length) return null;
-  const stored = localStorage.getItem(PROVIDER_KEY);
-  const name = availableProviders.includes(stored) ? stored : availableProviders[0];
-  const app = await client(name);
-  const result = await app.handleRedirectPromise().catch((e) => {
-    console.warn('Sign-in failed', e);
-    return null;
-  });
-  const account = result?.account || app.getActiveAccount() || app.getAllAccounts()[0] || null;
-  if (account) app.setActiveAccount(account);
-  return account;
-}
+  let error = null;
 
-export const currentAccount = () => msal?.getActiveAccount() || null;
-export const currentProvider = () => (currentAccount() ? active : null);
-
-export async function login(name) {
-  localStorage.setItem(PROVIDER_KEY, name);
-  sessionStorage.setItem('afterLogin', location.hash || '');
-  const app = await client(name);
-  return app.loginRedirect({ scopes: providerConfigs[name].scopes, prompt: 'select_account' });
-}
-
-export const logout = () => msal.logoutRedirect({ account: currentAccount() });
-
-export async function getToken() {
-  const account = currentAccount();
-  if (!account) throw new Error('not signed in');
-  const { scopes } = providerConfigs[active];
-  try {
-    return (await msal.acquireTokenSilent({ scopes, account })).accessToken;
-  } catch (e) {
-    if (e instanceof InteractionRequiredAuthError) await msal.acquireTokenRedirect({ scopes, account });
-    throw e;
+  // Back from Google / Facebook.
+  const hash = new URLSearchParams(location.hash.slice(1));
+  if (hash.has('session') || hash.has('login-error')) {
+    if (hash.get('session')) save(hash.get('session'));
+    error = hash.get('login-error');
+    history.replaceState(null, '', location.pathname + location.search);
+  } else {
+    const stored = localStorage.getItem(SESSION_KEY);
+    if (stored) save(stored);
   }
+  if (session && session.exp < Date.now() + 60_000) logout();
+
+  try {
+    const res = await fetch(`${config.apiBase}/auth/config`);
+    if (res.ok) authCfg = await res.json();
+  } catch { /* API unreachable: only the stored session is used */ }
+
+  // Back from Microsoft.
+  if (authCfg.microsoft && sessionStorage.getItem(MS_PENDING)) {
+    sessionStorage.removeItem(MS_PENDING);
+    try {
+      const result = await (await msalClient()).handleRedirectPromise();
+      if (result?.accessToken) await post('microsoft', { accessToken: result.accessToken });
+    } catch (e) {
+      error = e.message || 'Входът с Microsoft не беше успешен.';
+    }
+  }
+  return { user: currentUser(), error };
+}
+
+export const currentUser = () => session?.user || null;
+export const authConfig = () => authCfg;
+
+export const emailLogin = (email, password) => post('login', { email, password });
+export const register = (fields) => post('register', fields);
+export const verifyEmail = (email, code) => post('verify', { email, code });
+export const forgotPassword = (email) => post('forgot', { email });
+export const resetPassword = (email, code, password) => post('reset', { email, code, password });
+
+export function socialLogin(provider) {
+  const back = location.origin + location.pathname;
+  location.assign(`${config.apiBase}/auth/${provider}/start?return=${encodeURIComponent(back)}`);
+}
+
+export async function microsoftLogin() {
+  sessionStorage.setItem(MS_PENDING, '1');
+  await (await msalClient()).loginRedirect({ scopes: msScopes(), prompt: 'select_account' });
+}
+
+export function logout() {
+  session = null;
+  localStorage.removeItem(SESSION_KEY);
+}
+
+export function getToken() {
+  if (!session || session.exp < Date.now()) throw new Error('Сесията изтече. Моля, влезте отново.');
+  return session.token;
 }

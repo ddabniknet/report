@@ -9,7 +9,8 @@ const boundary = JSON.parse(readFileSync(join(dataDir, 'obshtina.geojson'), 'utf
 const categoryNames = new Set(catalog.categories.map((c) => c.name));
 const settlements = new Set(catalog.settlements);
 
-export class ValidationError extends Error {}
+export { ValidationError } from './errors.js';
+import { ValidationError } from './errors.js';
 
 function ringContains(ring, lng, lat) {
   let inside = false;

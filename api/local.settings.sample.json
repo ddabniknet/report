@@ -1,18 +1,21 @@
 {
-  "IsEncrypted": false,
   "Values": {
-    "FUNCTIONS_WORKER_RUNTIME": "node",
-    "AzureWebJobsStorage": "UseDevelopmentStorage=true",
-    "MS_CLIENT_ID": "<Client ID на „Сигнали Д.Дъбник – вход с Microsoft“ (03-cert-and-microsoft-login.ps1)>",
-    "CIAM_TENANT_ID": "<ID на външния (External ID) tenant>",
-    "CIAM_TENANT_SUBDOMAIN": "<поддомейн, напр. ddabniksignali>",
-    "CIAM_CLIENT_ID": "<Application (client) ID на приложението 'Сигнали Д.Дъбник'>",
     "GRAPH_TENANT_ID": "<ID на Microsoft 365 tenant-а>",
     "GRAPH_CLIENT_ID": "<Client ID от provisioning/02-graph-app.ps1>",
     "GRAPH_CERT_THUMBPRINT": "<от 03-cert-and-microsoft-login.ps1>",
     "GRAPH_CERT_PRIVATE_KEY_PATH": "../.secrets/graph-app.key",
     "SP_SITE_ID": "<от provisioning/01-sharepoint.ps1>",
     "SP_LIST_ID": "<от provisioning/01-sharepoint.ps1>",
-    "SP_DRIVE_ID": "<от provisioning/01-sharepoint.ps1>"
+    "SP_DRIVE_ID": "<от provisioning/01-sharepoint.ps1>",
+    "SP_USERS_LIST_ID": "<от provisioning/04-users-list.ps1>",
+    "SESSION_SECRET": "<случаен низ, поне 32 знака: node -e \"console.log(require('crypto').randomBytes(48).toString('base64url'))\">",
+    "API_PUBLIC_URL": "http://localhost:7071/api",
+    "SITE_ORIGINS": "https://report.ddabnik.net,http://localhost:5173",
+    "MS_CLIENT_ID": "<Client ID на „Сигнали Д.Дъбник – вход“ (03-cert-and-microsoft-login.ps1)>",
+    "GOOGLE_CLIENT_ID": "",
+    "GOOGLE_CLIENT_SECRET": "",
+    "FACEBOOK_APP_ID": "",
+    "FACEBOOK_APP_SECRET": "",
+    "MAIL_FROM": ""
   }
 }
