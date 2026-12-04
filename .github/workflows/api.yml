@@ -17,7 +17,10 @@ jobs:
     if: ${{ vars.AZURE_FUNCTIONAPP_NAME != '' }}
     defaults: { run: { working-directory: api } }
     steps:
-      - uses: actions/checkout@v4
+      # The repository uses SHA-256 object format, which actions/checkout cannot fetch.
+      - name: Checkout (sha256 repo)
+        working-directory: .
+        run: git clone --depth 1 --branch "$GITHUB_REF_NAME" "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" .
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm, cache-dependency-path: api/package-lock.json }
       - run: npm ci
