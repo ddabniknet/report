@@ -11,8 +11,7 @@ import {
 import { currentUser, initAuth, logout } from './auth.js';
 import { catalog } from './config.js';
 import {
-  $, $$, ago, distance, el, fmtDate, fmtDateTime, icon, initials, LEVEL_NAMES, markerIcon, statusBadge, tiles, toast,
-} from './ui.js';
+  $, $$, ago, distance, el, fmtDate, fmtDateTime, icon, initials, LEVEL_NAMES, markerIcon, statusBadge, tiles, toast, fill } from './ui.js';
 
 const ROLE_LABEL = { citizen: 'Гражданин', operator: 'Оператор', admin: 'Администратор' };
 const IN_PROGRESS = new Set(['Проверен', 'Изпратен към институция', 'В процес']);
@@ -58,7 +57,7 @@ function renderNav() {
     type: 'button', class: 'op-link', 'aria-current': st.view === view && (!extra.section || st.section === extra.section) ? 'page' : null,
     onclick: () => { if (extra.section) st.section = extra.section; show(view); },
   }, icon(ic, { size: 20 }), el('span', {}, label), extra.count != null ? el('span', { class: `cnt${extra.hot ? ' hot' : ''}` }, String(extra.count)) : null);
-  $('#op-nav').replaceChildren(
+  fill($('#op-nav'), 
     ...Object.entries(SECTIONS).map(([k, v]) => item('signals', v.title, v.icon, { section: k, count: k === 'all' ? null : count(k), hot: k === 'review' })),
     el('a', { class: 'op-link', href: '/' }, icon('map', { size: 20 }), el('span', {}, 'Публичната карта')),
     isAdmin() ? item('users', 'Потребители', 'users') : null,
@@ -66,7 +65,7 @@ function renderNav() {
     item('templates', 'Шаблони за отговор', 'chat'),
   );
   const u = st.me;
-  $('#op-me').replaceChildren(el('span', { class: 'avatar sm staff' }, initials(u.name)), el('span', { class: 'grow' }, el('strong', {}, u.name || u.email), el('br'), el('small', {}, ROLE_LABEL[u.role])),
+  fill($('#op-me'), el('span', { class: 'avatar sm staff' }, initials(u.name)), el('span', { class: 'grow' }, el('strong', {}, u.name || u.email), el('br'), el('small', {}, ROLE_LABEL[u.role])),
     el('button', { type: 'button', class: 'round dark', 'aria-label': 'Изход', onclick: () => { logout(); location.href = '/'; } }, icon('logout', { size: 18 })));
 }
 
@@ -99,13 +98,13 @@ function renderSignals() {
   const oldest = all.length ? all.reduce((a, b) => (Date.parse(a.created) < Date.parse(b.created) ? a : b)) : null;
   $('#sig-sub').textContent = st.section === 'review' && oldest ? `${all.length} нови · най-старият чака ${ago(oldest.created).replace('преди ', '')}` : `${all.length} сигнала`;
   $('#btn-swipe').hidden = st.section !== 'review' || !all.length;
-  $('#sig-filters').replaceChildren(...FILTERS.map(([k, label, f]) => el('button', {
+  fill($('#sig-filters'), ...FILTERS.map(([k, label, f]) => el('button', {
     type: 'button', class: 'op-tab', 'aria-pressed': String(st.filter === k), onclick: () => { st.filter = k; renderSignals(); },
   }, `${label} ${all.filter(f).length}`)));
 
   const list = visibleSignals();
   for (const id of [...st.selected]) if (!list.some((s) => s.id === id)) st.selected.delete(id);
-  $('#sig-rows').replaceChildren(
+  fill($('#sig-rows'), 
     el('div', { class: 'op-row head', role: 'presentation' }, el('span'), el('span', {}, 'Сигнал'), el('span', {}, 'Място'), el('span', {}, 'Подател'), el('span', {}, 'Потвърд.'), el('span', {}, 'Чака')),
     ...(list.length ? list.map(rowFor) : [el('p', { class: 'muted empty' }, 'Няма сигнали тук. Браво!')]));
   renderBulk();
@@ -264,7 +263,7 @@ async function openSignal(id) {
 
   const field = (label, input) => el('label', { class: 'fld' }, el('span', {}, label), input);
   const toggle = (label, input, hint) => el('label', { class: 'switch' }, el('span', {}, el('strong', {}, label), hint ? el('small', {}, hint) : null), input);
-  pane.replaceChildren(
+  fill(pane, 
     el('div', { class: 'd-top' },
       el('button', { type: 'button', class: 'round', 'aria-label': 'Затвори', onclick: closeDetail }, icon('back')),
       el('span', { class: 'muted grow' }, `№ ${s.id} · подаден ${fmtDateTime(s.created)}`),
@@ -319,7 +318,7 @@ async function openSignal(id) {
   try {
     const act = await fetchActivity(id);
     if (st.openId !== id) return;
-    comments.replaceChildren(el('strong', {}, `Коментари · ${act.comments.length}`), ...act.comments.map((c) => el('div', { class: `d-comment${c.hidden ? ' hidden-c' : ''}` },
+    fill(comments, el('strong', {}, `Коментари · ${act.comments.length}`), ...act.comments.map((c) => el('div', { class: `d-comment${c.hidden ? ' hidden-c' : ''}` },
       el('span', { class: 'grow' }, el('strong', {}, c.name), ' ', el('small', { class: 'muted' }, ago(c.created)), el('br'), c.text),
       el('button', { type: 'button', class: 'btn ghost sm', onclick: async () => {
         try { await adminHideComment(c.id, !c.hidden); toast(c.hidden ? 'Коментарът е видим.' : 'Коментарът е скрит.', 'success'); openSignal(id); } catch (e) { toast(e.message, 'error'); }
@@ -372,9 +371,9 @@ function renderSwipe() {
   $('#swipe-progress').style.width = `${total ? (st.swipeIdx / total) * 100 : 100}%`;
   const stage = $('#swipe-stage');
   if (!s) {
-    stage.replaceChildren(el('div', { class: 'swipe-card done' }, icon('check', { size: 48 }), el('h2', {}, 'Опашката е празна'), el('p', {}, 'Всички нови сигнали са прегледани.'),
+    fill(stage, el('div', { class: 'swipe-card done' }, icon('check', { size: 48 }), el('h2', {}, 'Опашката е празна'), el('p', {}, 'Всички нови сигнали са прегледани.'),
       el('button', { type: 'button', class: 'btn primary', onclick: () => show('signals') }, 'Към списъка')));
-    $('#swipe-quick').replaceChildren();
+    fill($('#swipe-quick'));
     return;
   }
   const d = dupeOf(s);
@@ -393,9 +392,9 @@ function renderSwipe() {
         el('span', { class: 'st soft' }, `+${s.confirmations} потвърдиха`),
         el('span', { class: 'st soft' }, s.reporter || 'Анонимен', ' ', s.reporterInfo ? el('span', { class: 'lv' }, String(s.reporterInfo.level)) : null))),
     el('span', { class: 'stamp yes' }, 'ОДОБРИ'), el('span', { class: 'stamp no' }, 'ОТХВЪРЛИ'));
-  stage.replaceChildren(cardEl);
+  fill(stage, cardEl);
   dragCard(cardEl);
-  $('#swipe-quick').replaceChildren(
+  fill($('#swipe-quick'), 
     el('button', { type: 'button', class: 'qa', onclick: () => swipeAct('progress') }, 'Към институция'),
     el('button', { type: 'button', class: `qa${s.urgent ? ' on' : ''}`, onclick: async () => { try { replace(await adminUpdateSignal(s.id, { urgent: !s.urgent, notify: false })); renderSwipe(); } catch (e) { toast(e.message, 'error'); } } }, 'Спешно'),
     el('select', { class: 'qa', 'aria-label': 'Одобри с отговор от шаблон', onchange: (e) => { const body = e.target.value; e.target.value = ''; if (body) swipeAct('yes', body); } },
@@ -450,8 +449,8 @@ function dragCard(card) {
 /* ---------- Users ---------- */
 
 async function loadUsers() {
-  $('#users-rows').replaceChildren(el('p', { class: 'muted empty' }, 'Зареждане…'));
-  try { st.users = await adminUsers(); } catch (e) { return $('#users-rows').replaceChildren(el('p', { class: 'error' }, e.message)); }
+  fill($('#users-rows'), el('p', { class: 'muted empty' }, 'Зареждане…'));
+  try { st.users = await adminUsers(); } catch (e) { return fill($('#users-rows'), el('p', { class: 'error' }, e.message)); }
   renderUsers();
 }
 function renderUsers() {
@@ -462,7 +461,7 @@ function renderUsers() {
   const month = Date.now() - 30 * 864e5;
   $('#users-sub').textContent = `${st.users.length} профила · ${st.users.filter((u) => Date.parse(u.lastLogin) > month).length} активни този месец`;
   const via = { email: 'Имейл', google: 'Google', facebook: 'Facebook', microsoft: 'Microsoft' };
-  $('#users-rows').replaceChildren(
+  fill($('#users-rows'), 
     el('div', { class: 'op-row u head', role: 'presentation' }, el('span', {}, 'Потребител'), el('span', {}, 'Вход чрез'), el('span', {}, 'Ниво и точки'), el('span', {}, 'Сигнали'), el('span', {}, 'Одобрени'), el('span', {}, 'Роля'), el('span', {}, 'Статус')),
     ...list.map((u) => {
       const me = u.id === st.me.itemId;
@@ -499,7 +498,7 @@ async function openUser(id) {
   const why = el('input', { placeholder: 'Причина, напр. „Помощ при наводнението“', maxlength: '200', 'aria-label': 'Причина' });
   const hist = el('div', { class: 'rules-mini' }, el('p', { class: 'muted' }, 'Зареждане…'));
   const badges = el('div', { class: 'badge-toggles' });
-  pane.replaceChildren(
+  fill(pane, 
     el('div', { class: 'd-top' }, el('button', { type: 'button', class: 'round', 'aria-label': 'Затвори', onclick: () => { st.openUser = null; pane.hidden = true; document.body.classList.remove('detail-open'); renderUsers(); } }, icon('back')),
       el('span', { class: 'grow' })),
     el('div', { class: 'row-user big' }, el('span', { class: 'avatar lg' }, initials(u.name)),
@@ -526,13 +525,13 @@ async function openUser(id) {
   );
   try {
     const h = await adminUserHistory(id);
-    hist.replaceChildren(...(h.history.length ? h.history.map((x) => el('div', { class: 'row2' }, el('span', { class: 'grow' }, x.reason, el('small', { class: 'muted block' }, fmtDate(x.at))),
+    fill(hist, ...(h.history.length ? h.history.map((x) => el('div', { class: 'row2' }, el('span', { class: 'grow' }, x.reason, el('small', { class: 'muted block' }, fmtDate(x.at))),
       el('b', { class: x.points < 0 ? 'bad' : 'ok' }, x.points > 0 ? `+${x.points}` : String(x.points)))) : [el('p', { class: 'muted' }, 'Още няма точки.')]));
-    badges.replaceChildren(...h.badges.filter((b) => b.manual).map((b) => el('label', { class: 'switch' }, el('span', {}, el('strong', {}, b.name)),
+    fill(badges, ...h.badges.filter((b) => b.manual).map((b) => el('label', { class: 'switch' }, el('span', {}, el('strong', {}, b.name)),
       el('input', { type: 'checkbox', checked: b.given ? true : null, onchange: async (e) => {
         try { await adminUserBadge(id, b.id, e.target.checked); toast('Значката е обновена.', 'success'); } catch (err) { toast(err.message, 'error'); e.target.checked = !e.target.checked; }
       } }))));
-  } catch (e) { hist.replaceChildren(el('p', { class: 'error' }, e.message)); }
+  } catch (e) { fill(hist, el('p', { class: 'error' }, e.message)); }
 }
 
 /* ---------- Stats ---------- */
@@ -565,7 +564,7 @@ function renderStats() {
   const maxS = Math.max(1, ...sets.map((x) => x[1]));
   const kpi = (val, label, cls = '') => el('div', { class: 'card kpi' }, el('b', { class: cls }, val), el('small', { class: 'muted' }, label));
 
-  $('#stats-body').replaceChildren(
+  fill($('#stats-body'), 
     el('div', { class: 'kpis' },
       kpi(String(cur.length), `нови сигнала${change !== null ? ` · ${change >= 0 ? '+' : ''}${change}% спрямо предишния период` : ''}`),
       kpi(String(resolvedIn.length), 'решени', 'ok'),
@@ -613,7 +612,7 @@ function renderTemplates() {
         try { await adminSaveTemplate({ id: t.id || undefined, label: label.value, body: body.value }); await loadTemplates(); renderTemplates(); toast('Запазен.', 'success'); } catch (e) { toast(e.message, 'error'); }
       } }, 'Запази')));
   };
-  $('#tpl-list').replaceChildren(...st.templates.map(editor));
+  fill($('#tpl-list'), ...st.templates.map(editor));
   $('#tpl-new').onclick = () => $('#tpl-list').prepend(editor({}));
 }
 

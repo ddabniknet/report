@@ -154,10 +154,16 @@ body[data-view="new"] .page, body[data-view="signal"] .page, body[data-view="log
 .avatar-btn { width: 48px; height: 48px; border-radius: 50%; background: #fff; color: var(--ink); display: inline-flex; align-items: center; justify-content: center; flex: none; box-shadow: 0 2px 10px rgba(19,34,27,.14); text-decoration: none; }
 .avatar-btn.gold { background: var(--ink); color: var(--gold); box-shadow: 0 0 0 3px var(--gold); font: 700 16px var(--display); }
 .map-aside .chip { box-shadow: 0 1px 4px rgba(19,34,27,.12); border-color: transparent; }
-.fab-round { position: absolute; right: 14px; bottom: 316px; z-index: 500; width: 48px; height: 48px; border-radius: 50%; border: 0; background: #fff; box-shadow: 0 2px 10px rgba(19,34,27,.2); display: flex; align-items: center; justify-content: center; }
+.fab-round { position: absolute; right: 14px; bottom: calc(var(--sheet-h, 300px) + 14px); transition: bottom .2s; z-index: 500; width: 48px; height: 48px; border-radius: 50%; border: 0; background: #fff; box-shadow: 0 2px 10px rgba(19,34,27,.2); display: flex; align-items: center; justify-content: center; }
 .leaflet-top.leaflet-right { top: 128px; }
-.sheet { position: absolute; left: 0; right: 0; bottom: 0; z-index: 500; height: 300px; background: var(--ground); border-radius: 24px 24px 0 0; box-shadow: 0 -6px 20px rgba(19,34,27,.12); padding: 10px 0 0; display: flex; flex-direction: column; }
-.handle { width: 40px; height: 5px; border-radius: 3px; background: #C9D3CD; margin: 0 auto 10px; }
+.sheet { position: absolute; left: 0; right: 0; bottom: 0; z-index: 500; background: var(--ground); border-radius: 24px 24px 0 0; box-shadow: 0 -6px 20px rgba(19,34,27,.12); padding: 10px 0 0; display: flex; flex-direction: column; }
+.handle-btn { display: block; width: 100%; height: 22px; margin: -10px 0 0; padding: 0; border: 0; background: none; cursor: pointer; touch-action: none; }
+.handle { display: block; width: 44px; height: 5px; border-radius: 3px; background: #C9D3CD; margin: 9px auto 8px; }
+.sheet { touch-action: pan-x; }
+.sheet-head h2 { cursor: pointer; }
+.sheet.min .sheet-body { display: none; }
+.sheet.min { padding-bottom: 12px; }
+@media (max-height: 700px) { .sheet .stats { display: none; } }
 .sheet-head { display: flex; align-items: baseline; justify-content: space-between; padding: 0 16px; }
 .sheet-head h2 { font-size: 17px; }
 .sheet-head a { font-weight: 800; font-size: 14px; text-decoration: none; }
@@ -172,8 +178,8 @@ body[data-view="new"] .page, body[data-view="signal"] .page, body[data-view="log
 .carousel::-webkit-scrollbar { display: none; }
 .carousel .card { flex: none; width: min(280px, 78vw); scroll-snap-align: start; }
 .carousel .empty { width: 100%; }
-.map-card { position: absolute; left: 12px; right: 12px; bottom: 12px; z-index: 600; background: #fff; border-radius: 20px; box-shadow: 0 10px 30px rgba(19,34,27,.25); overflow: hidden; }
-.map-card .hero { width: 100%; height: 150px; object-fit: cover; display: block; }
+.map-card { position: absolute; left: 12px; right: 12px; bottom: 12px; z-index: 600; max-height: calc(100% - 140px); overflow-y: auto; background: #fff; border-radius: 20px; box-shadow: 0 10px 30px rgba(19,34,27,.25); overflow: hidden; }
+.map-card .hero { width: 100%; height: min(150px, 22vh); object-fit: cover; display: block; }
 .map-card .body { padding: 14px 16px 16px; display: flex; flex-direction: column; gap: 8px; }
 .map-card .title { font: 700 17px/1.3 var(--display); }
 .map-card .close { position: absolute; right: 10px; top: 10px; box-shadow: 0 2px 8px rgba(0,0,0,.15); }
@@ -358,7 +364,7 @@ body:not([data-view]) main.page h2 { margin-top: 18px; }
   .sheet { display: none; }
   .fab-round { bottom: 24px; right: 20px; }
   .leaflet-top.leaflet-right { top: 0; }
-  .map-card { left: auto; right: 20px; top: 20px; bottom: auto; width: 360px; }
+  .map-card { left: auto; right: 20px; top: 20px; bottom: auto; width: 360px; max-height: calc(100% - 40px); }
   .toast { bottom: 24px; }
   .hero-photos { margin: 0; border-radius: 20px; overflow: hidden; height: 340px; }
   .hero-photos .back { top: 12px; }

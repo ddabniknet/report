@@ -48,10 +48,12 @@
         <div id="map" role="application" aria-label="Карта"></div>
         <button type="button" class="fab-round" id="btn-near" aria-label="Около мен"></button>
         <section class="sheet" id="sheet">
-          <div class="handle" aria-hidden="true"></div>
+          <button type="button" class="handle-btn" id="sheet-toggle" aria-expanded="true" aria-controls="sheet-body" aria-label="Скрий или покажи списъка"><span class="handle"></span></button>
           <div class="sheet-head"><h2 id="sheet-title">Последни сигнали</h2><a href="#/list">Виж списъка</a></div>
-          <div class="stats" id="stats-m"></div>
-          <div class="carousel" id="carousel"></div>
+          <div class="sheet-body" id="sheet-body">
+            <div class="stats" id="stats-m"></div>
+            <div class="carousel" id="carousel"></div>
+          </div>
         </section>
         <article class="map-card" id="map-card" hidden></article>
       </div>

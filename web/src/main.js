@@ -16,8 +16,7 @@ import { initLogin, showLogin } from './login.js';
 import { prepareJpeg } from './photos.js';
 import {
   $, $$, ago, categoryIcon, distance, el, fmtDate, fmtDateTime, fmtDistance, icon, initials, LEVEL_NAMES, levelChip,
-  markerIcon, STATUS_DOT, statusBadge, tiles, toast,
-} from './ui.js';
+  markerIcon, STATUS_DOT, statusBadge, tiles, toast, fill } from './ui.js';
 
 const CENTER = [43.4, 24.43];
 const SHORT = { roads: 'Пътища', lighting: 'Осветление', waste: 'Отпадъци', water: 'ВиК', greenery: 'Паркове', animals: 'Животни', transport: 'Транспорт', buildings: 'Сгради', other: 'Друго' };
@@ -98,7 +97,7 @@ const matches = (s, cat, q) => (!cat || s.category === cat)
 
 function chips(container, getCat, setCat) {
   const all = [['', 'Всички'], ...catalog.categories.map((c) => [c.name, SHORT[c.id] || c.name])];
-  container.replaceChildren(...all.map(([value, label]) => el('button', {
+  fill(container, ...all.map(([value, label]) => el('button', {
     type: 'button', class: 'chip', 'aria-pressed': String(getCat() === value),
     onclick: () => { setCat(value); for (const b of container.children) b.setAttribute('aria-pressed', String(b === container.children[all.findIndex((x) => x[0] === value)])); },
   }, label)));
@@ -137,15 +136,59 @@ function initMap() {
   fetch('/data/obshtina.geojson').then((r) => r.json()).then((g) => {
     state.boundary = g;
     const layer = L.geoJSON(g, { style: { color: '#13221B', weight: 2, fillColor: '#17744A', fillOpacity: 0.04, dashArray: '6 6' }, interactive: false }).addTo(map);
-    map.fitBounds(layer.getBounds(), { padding: [20, 20] });
+    state.bounds = layer.getBounds();
+    fitMunicipality();
   }).catch(() => {});
   chips($('#chips-map'), () => state.mapCat, (v) => { state.mapCat = v; renderMap(); });
   $('#q-map').addEventListener('input', renderMap);
   $('#btn-near').addEventListener('click', locateMe);
+  initSheet();
+}
+
+/* Phones: the search bar sits over the top of the map and the sheet over the bottom; keep the map's content in the gap. */
+const isPhone = () => !matchMedia('(min-width: 900px)').matches;
+function overlays() {
+  if (!isPhone()) return { top: 0, bottom: 0 };
+  const top = $('.map-aside').getBoundingClientRect().height;
+  const card = $('#map-card');
+  const bottom = !card.hidden ? card.getBoundingClientRect().height + 12 : $('#sheet').getBoundingClientRect().height;
+  return { top, bottom };
+}
+function fitMunicipality() {
+  if (!state.bounds || !$('#map').offsetHeight) return;
+  state.fitted = true;
+  const o = overlays();
+  map.fitBounds(state.bounds, { paddingTopLeft: [16, o.top + 8], paddingBottomRight: [16, o.bottom + 8] });
+}
+function syncSheet() {
+  const h = $('#sheet').getBoundingClientRect().height;
+  $('#v-map').style.setProperty('--sheet-h', `${Math.round(h)}px`);
+}
+function setSheet(open) {
+  $('#sheet').classList.toggle('min', !open);
+  $('#sheet-toggle').setAttribute('aria-expanded', String(open));
+  syncSheet();
+}
+function initSheet() {
+  const sheet = $('#sheet');
+  // Short phones start with the list folded so the map gets the room.
+  setSheet(window.innerHeight >= 760);
+  const toggle = () => setSheet(sheet.classList.contains('min'));
+  $('#sheet-toggle').addEventListener('click', toggle);
+  $('#sheet-title').addEventListener('click', toggle);
+  let y0 = null;
+  sheet.addEventListener('touchstart', (e) => { y0 = e.target.closest('.carousel') ? null : e.touches[0].clientY; }, { passive: true });
+  sheet.addEventListener('touchend', (e) => {
+    if (y0 === null) return;
+    const dy = e.changedTouches[0].clientY - y0;
+    if (Math.abs(dy) > 30) setSheet(dy < 0);
+    y0 = null;
+  });
+  new ResizeObserver(syncSheet).observe(sheet);
 }
 function enterMap() {
   if (!map) initMap();
-  setTimeout(() => map.invalidateSize(), 30);
+  setTimeout(() => { map.invalidateSize(); syncSheet(); if (!state.fitted) fitMunicipality(); }, 30);
   renderMap();
 }
 function renderMap() {
@@ -158,22 +201,22 @@ function renderMap() {
       .on('click', (e) => { L.DomEvent.stopPropagation(e); openMapCard(s); })
       .addTo(markers);
   }
-  $('#stats').replaceChildren(...statsTiles());
-  $('#stats-m').replaceChildren(...statsTiles());
+  fill($('#stats'), ...statsTiles());
+  fill($('#stats-m'), ...statsTiles());
   const sorted = state.here
     ? [...list].sort((a, b) => distance(state.here, a) - distance(state.here, b))
     : list;
   const near = state.here ? sorted.filter((s) => distance(state.here, s) < 3000) : [];
   $('#sheet-title').textContent = state.here ? `Около вас · ${near.length}` : (q || state.mapCat ? `Намерени · ${list.length}` : 'Последни сигнали');
   const items = (state.here && near.length ? near : sorted).slice(0, 12);
-  $('#carousel').replaceChildren(...(items.length ? items.map((s) => card(s, { onclick: () => openMapCard(s) }).firstChild)
+  fill($('#carousel'), ...(items.length ? items.map((s) => card(s, { onclick: () => openMapCard(s) }).firstChild)
     : [el('p', { class: 'muted empty' }, state.loaded ? (state.signals.length ? 'Няма сигнали по този филтър.' : 'Все още няма публикувани сигнали. Бъдете първи!') : 'Зареждане…')]));
-  $('#aside-list').replaceChildren(...(sorted.length ? sorted.slice(0, 60).map((s) => card(s, { onclick: () => openMapCard(s) }))
+  fill($('#aside-list'), ...(sorted.length ? sorted.slice(0, 60).map((s) => card(s, { onclick: () => openMapCard(s) }))
     : [el('li', { class: 'muted empty' }, state.loaded ? 'Няма сигнали по този филтър.' : 'Зареждане…')]));
 }
 function openMapCard(s) {
   const c = $('#map-card');
-  c.replaceChildren(
+  fill(c, 
     el('button', { type: 'button', class: 'round close', 'aria-label': 'Затвори', onclick: closeMapCard }, icon('x', { size: 18 })),
     s.photos ? el('img', { class: 'hero', src: photoUrl(s.id, 1), alt: '' }) : null,
     el('div', { class: 'body' },
@@ -185,7 +228,16 @@ function openMapCard(s) {
         s.confirmations ? el('span', { class: 'muted' }, `+${s.confirmations} потвърдиха`) : null)));
   c.hidden = false;
   document.body.classList.add('card-open');
-  map.panTo([s.lat, s.lng], { animate: true });
+  panToPin(s);
+  const img = c.querySelector('img.hero');
+  if (img && !img.complete) img.addEventListener('load', () => { if (!c.hidden) panToPin(s); }, { once: true });
+}
+/** Centres the pin in the part of the map that the search bar and the card leave visible. */
+function panToPin(s) {
+  const o = overlays();
+  const size = map.getSize();
+  const shift = size.y / 2 - (o.top + (size.y - o.bottom)) / 2;
+  map.panTo(map.unproject(map.project([s.lat, s.lng], map.getZoom()).add([0, shift]), map.getZoom()), { animate: true });
 }
 function closeMapCard() {
   $('#map-card').hidden = true;
@@ -231,7 +283,7 @@ function renderList() {
   if (sort === 'top') list = [...list].sort((a, b) => b.confirmations - a.confirmations || b.id - a.id);
   if (sort === 'near' && state.here) list = [...list].sort((a, b) => distance(state.here, a) - distance(state.here, b));
   $('#list-count').textContent = `${list.length} от ${state.signals.length}`;
-  $('#list').replaceChildren(...(list.length ? list.map((s) => card(s, { href: `#/s/${s.id}` }))
+  fill($('#list'), ...(list.length ? list.map((s) => card(s, { href: `#/s/${s.id}` }))
     : [el('li', { class: 'muted empty' }, state.loaded ? 'Няма сигнали по тези филтри.' : 'Зареждане…')]));
 }
 
@@ -241,10 +293,10 @@ let miniMap = null;
 async function renderSignal(id) {
   const view = $('#v-signal');
   let s = state.signals.find((x) => x.id === id);
-  if (!s && !state.loaded) { view.replaceChildren(el('p', { class: 'muted empty' }, 'Зареждане…')); await signalsReady; s = state.signals.find((x) => x.id === id); }
+  if (!s && !state.loaded) { fill(view, el('p', { class: 'muted empty' }, 'Зареждане…')); await signalsReady; s = state.signals.find((x) => x.id === id); }
   if (current !== 'signal') return;
   if (!s) {
-    view.replaceChildren(el('header', { class: 'page-head' }, el('a', { class: 'round', href: '#/', 'data-back': '', 'aria-label': 'Назад' }, icon('back')), el('h1', {}, `Сигнал № ${id}`)),
+    fill(view, el('header', { class: 'page-head' }, el('a', { class: 'round', href: '#/', 'data-back': '', 'aria-label': 'Назад' }, icon('back')), el('h1', {}, `Сигнал № ${id}`)),
       el('div', { class: 'card' }, el('p', {}, 'Сигналът не е намерен или още не е публикуван. Вашите сигнали, които чакат преглед, са в „Профил“.'), el('a', { class: 'btn ghost', href: '#/me' }, 'Към профила')));
     return;
   }
@@ -270,7 +322,7 @@ async function renderSignal(id) {
   const curIdx = steps.findIndex((x) => x.name === s.status);
   const when = (name) => [...(s.log || [])].reverse().find((e) => e.s === name)?.at;
 
-  view.replaceChildren(
+  fill(view, 
     el('div', { class: 'hero-photos' + (photos.length ? '' : ' empty'), style: `--c:${categoryByName[s.category]?.color || '#6b7378'}` },
       photos.length ? el('div', { class: 'strip' }, photos) : icon(categoryIcon(s.category), { size: 56 }),
       el('a', { class: 'round light back', href: '#/', 'data-back': '', 'aria-label': 'Назад' }, icon('back')),
@@ -312,13 +364,13 @@ async function renderSignal(id) {
   if (current !== 'signal') return;
   if (!act) { $('#comments-card').hidden = true; confirmBtn.hidden = true; followBtn.hidden = true; return; }
   const paint = () => {
-    confirmBtn.replaceChildren(icon(act.mine.confirmed ? 'check' : 'thumb'), el('span', {}, `${act.mine.confirmed ? 'Потвърдихте' : 'И аз го виждам'} · ${act.confirmations}`));
+    fill(confirmBtn, icon(act.mine.confirmed ? 'check' : 'thumb'), el('span', {}, `${act.mine.confirmed ? 'Потвърдихте' : 'И аз го виждам'} · ${act.confirmations}`));
     confirmBtn.classList.toggle('on', act.mine.confirmed);
-    followBtn.replaceChildren(icon('bell'), el('span', {}, act.mine.following ? 'Следвате' : 'Следвай'));
+    fill(followBtn, icon('bell'), el('span', {}, act.mine.following ? 'Следвате' : 'Следвай'));
     followBtn.classList.toggle('on', act.mine.following);
   };
   if (act.mine.own) {
-    confirmBtn.replaceChildren(icon('star'), el('span', {}, `Ваш сигнал · ${act.confirmations} потвърдиха`));
+    fill(confirmBtn, icon('star'), el('span', {}, `Ваш сигнал · ${act.confirmations} потвърдиха`));
     followBtn.hidden = true;
   } else {
     paint();
@@ -348,7 +400,7 @@ async function renderSignal(id) {
   }
   const renderComments = () => {
     $('#comments-title').textContent = `Коментари · ${act.comments.length}`;
-    comments.replaceChildren(...(act.comments.length ? act.comments.map((c) => el('div', { class: 'comment' },
+    fill(comments, ...(act.comments.length ? act.comments.map((c) => el('div', { class: 'comment' },
       el('span', { class: `avatar sm${c.badge ? ' staff' : ''}` }, initials(c.name)),
       el('div', {}, el('strong', {}, c.name), ' ', c.badge ? el('span', { class: 'st ok' }, c.badge) : levelChip(c.level), ' ',
         el('small', { class: 'muted' }, ago(c.created)), el('p', {}, c.text))))
@@ -382,7 +434,7 @@ let watchId = null;
 let gpsTimer = null;
 
 for (const v of catalog.settlements) form.elements.settlement.append(el('option', { value: v }, v));
-$('#cat-grid').replaceChildren(...catalog.categories.map((c) => el('button', {
+fill($('#cat-grid'), ...catalog.categories.map((c) => el('button', {
   type: 'button', class: 'cat', role: 'radio', 'aria-checked': 'false', style: `--c:${c.color}`, title: c.name,
   onclick: (e) => {
     category = c.name;
@@ -417,7 +469,7 @@ function inside(lat, lng) {
 }
 function locStatus(text, kind = '') {
   const s = $('#loc-status');
-  s.replaceChildren(icon(kind === 'ok' ? 'check' : kind === 'bad' ? 'alert' : 'locate', { size: 20 }), el('span', {}, text));
+  fill(s, icon(kind === 'ok' ? 'check' : kind === 'bad' ? 'alert' : 'locate', { size: 20 }), el('span', {}, text));
   s.className = `loc ${kind}`;
 }
 
@@ -494,7 +546,7 @@ function xpHint() {
   const lv = state.profile?.level;
   const gain = 10 + (photos.length ? 5 : 0);
   const left = lv?.next ? lv.next.min - lv.points : null;
-  $('#xp-hint').replaceChildren(el('b', {}, `+${gain} XP`),
+  fill($('#xp-hint'), el('b', {}, `+${gain} XP`),
     el('span', {}, `10 за сигнала${photos.length ? ' и 5 за снимката' : ', +5 ако добавите снимка'}. Още 20, когато редакцията го публикува.`
       + (left !== null ? ` До ниво ${lv.next.level} „${lv.next.name}“ ви остават ${left} XP.` : '')));
 }
@@ -527,7 +579,7 @@ async function addPhotos(e) {
 $('#photo-camera').addEventListener('change', addPhotos);
 $('#photo-gallery').addEventListener('change', addPhotos);
 function renderThumbs() {
-  $('#thumbs').replaceChildren(...photos.map((p, i) => el('figure', {},
+  fill($('#thumbs'), ...photos.map((p, i) => el('figure', {},
     el('img', { src: p.preview, alt: `Снимка ${i + 1}` }),
     el('button', { type: 'button', class: 'x', 'aria-label': 'Премахни снимката', onclick: () => { photos.splice(i, 1); renderThumbs(); } }, icon('x', { size: 16 })))));
   $('#photo-btns').hidden = photos.length >= catalog.limits.maxPhotos;
@@ -594,7 +646,7 @@ for (const b of $$('#rank-period button')) {
 }
 async function renderRank() {
   const body = $('#rank-body');
-  body.replaceChildren(el('p', { class: 'muted empty' }, 'Зареждане…'));
+  fill(body, el('p', { class: 'muted empty' }, 'Зареждане…'));
   let data = null;
   try { data = await fetchRanking(rankPeriod); } catch { /* shown below */ }
   if (current !== 'rank') return;
@@ -608,7 +660,7 @@ async function renderRank() {
   const villages = catalog.settlements.map((v) => [v, state.signals.filter((s) => s.settlement === v).length]).sort((a, b) => b[1] - a[1]);
   const maxV = Math.max(1, villages[0]?.[1] || 1);
   const myLevel = state.profile?.level;
-  body.replaceChildren(
+  fill(body, 
     podium.length ? el('div', { class: 'podium' }, [1, 0, 2].map((i) => podium[i] && el('div', { class: `pod p${i + 1}` },
       el('span', { class: 'avatar' }, initials(podium[i].name)), el('strong', {}, podium[i].name),
       el('div', { class: 'block' }, el('b', {}, String(i + 1)), el('small', {}, `${podium[i].points} XP`))))) : null,
@@ -641,7 +693,7 @@ async function loadProfile() {
 async function renderMe() {
   const view = $('#v-me');
   const user = currentUser();
-  view.replaceChildren(el('p', { class: 'muted empty' }, 'Зареждане…'));
+  fill(view, el('p', { class: 'muted empty' }, 'Зареждане…'));
   const [p, mine] = await Promise.all([loadProfile(), fetchMySignals().catch(() => [])]);
   if (current !== 'me') return;
   const lv = p?.level || { level: 1, name: LEVEL_NAMES[1], points: 0, next: { level: 2, name: LEVEL_NAMES[2], min: 100 } };
@@ -668,7 +720,7 @@ async function renderMe() {
     } catch (err) { settings.querySelector('.error').textContent = err.message; }
   });
 
-  view.replaceChildren(
+  fill(view, 
     el('header', { class: 'me-head' },
       el('div', { class: 'row2' },
         el('span', { class: 'avatar lg' }, initials(user.name || user.email)),
@@ -722,13 +774,13 @@ async function renderMe() {
 function renderAccount() {
   const user = currentUser();
   const lv = state.profile?.level?.level;
-  $('#top-account').replaceChildren(...(user
+  fill($('#top-account'), ...(user
     ? [el('span', { class: 'avatar sm gold' }, lv ? String(lv) : initials(user.name)), el('span', { class: 'who' }, el('strong', {}, (user.name || '').split(' ')[0] || 'Профил'),
       state.profile?.level ? el('small', {}, state.profile.level.next ? `${state.profile.level.points} / ${state.profile.level.next.min} XP` : `${state.profile.level.points} XP`) : null)]
     : [el('span', { class: 'who' }, el('strong', {}, 'Вход'))]));
   $('#top-account').href = user ? '#/me' : '#/login';
   const m = $('#map-account');
-  m.replaceChildren(user && lv ? el('b', {}, String(lv)) : icon('user', { size: 22 }));
+  fill(m, user && lv ? el('b', {}, String(lv)) : icon('user', { size: 22 }));
   m.classList.toggle('gold', Boolean(user && lv));
   m.href = user ? '#/me' : '#/login';
   m.setAttribute('aria-label', user ? `Профил${lv ? ` – ниво ${lv}` : ''}` : 'Вход');

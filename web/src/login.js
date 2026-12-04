@@ -1,7 +1,7 @@
 // The "Вход / Регистрация" page: email + password (sign in, register, confirm email, forgotten
 // password) and the Google / Facebook / Microsoft buttons the API has enabled.
 import { authConfig, emailLogin, forgotPassword, microsoftLogin, register, resetPassword, socialLogin, verifyEmail } from './auth.js';
-import { icon } from './ui.js';
+import { icon, fill } from './ui.js';
 
 const $ = (s) => document.querySelector(s);
 const form = $('#form-auth');
@@ -54,7 +54,7 @@ function renderSocial() {
     b.addEventListener('click', go);
     return b;
   });
-  $('#login-options').replaceChildren(...buttons);
+  fill($('#login-options'), ...buttons);
   $('#auth-social').classList.toggle('none', !buttons.length);
 }
 
@@ -69,7 +69,7 @@ export function initLogin(signedIn) {
     const show = f.password.type === 'password';
     f.password.type = show ? 'text' : 'password';
     $('.pw-toggle').setAttribute('aria-label', show ? 'Скрий паролата' : 'Покажи паролата');
-    $('.pw-toggle').replaceChildren(icon(show ? 'eyeOff' : 'eye', { size: 20 }));
+    fill($('.pw-toggle'), icon(show ? 'eyeOff' : 'eye', { size: 20 }));
   });
 
   form.addEventListener('submit', async (e) => {

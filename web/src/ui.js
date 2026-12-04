@@ -19,6 +19,12 @@ export function el(tag, attrs = {}, ...children) {
   return node;
 }
 
+/** replaceChildren that skips null/false (the DOM method would print them as "null"). */
+export function fill(node, ...children) {
+  node.replaceChildren(...children.flat().filter((c) => c != null && c !== false));
+  return node;
+}
+
 /* ---------- Icons (stroke SVG, built with DOM APIs) ---------- */
 
 const P = {
