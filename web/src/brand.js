@@ -7,7 +7,6 @@ export const CONTROLLER = {
   eik: '208458185',
   address: 'гр. Долни Дъбник 5870, ул. „Генерал Скобелев“ № 29',
   email: 'office@mediagrouppleven.com',
-  phone: '+359 877 699 609',
   site: 'https://www.mediagrouppleven.com/',
 };
 
