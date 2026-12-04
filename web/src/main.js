@@ -1,7 +1,7 @@
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import { createSignal, fetchMySignals, fetchPublicSignals, photoUrl } from './api.js';
-import { currentAccount, initAuth, login, logout } from './auth.js';
+import { availableProviders, currentAccount, initAuth, login, logout } from './auth.js';
 import { catalog, categoryByName, configured, statusByName } from './config.js';
 import { prepareJpeg } from './photos.js';
 
@@ -126,8 +126,21 @@ function renderAccount() {
       el('button', { type: 'button', class: 'secondary small', onclick: openMine }, 'Моите сигнали'),
       el('button', { type: 'button', class: 'link small', onclick: logout }, 'Изход'));
   } else {
-    nav.replaceChildren(el('button', { type: 'button', class: 'primary small', onclick: login }, 'Вход / Регистрация'));
+    nav.replaceChildren(el('button', { type: 'button', class: 'primary small', onclick: openLogin }, 'Вход / Регистрация'));
   }
+}
+
+const PROVIDER_LABELS = {
+  microsoft: { text: 'Вход с Microsoft', hint: 'Outlook, Hotmail, Live, Xbox или служебен/училищен акаунт', cls: 'ms' },
+  external: { text: 'Вход с Google, Facebook или имейл', hint: 'Нов профил се създава при първия вход', cls: 'ext' },
+};
+
+function openLogin() {
+  $('#login-options').replaceChildren(...availableProviders.map((p) =>
+    el('button', { type: 'button', class: `login-option ${PROVIDER_LABELS[p].cls}`, onclick: () => login(p) },
+      el('strong', {}, PROVIDER_LABELS[p].text),
+      el('small', {}, PROVIDER_LABELS[p].hint))));
+  $('#dlg-login').showModal();
 }
 
 async function openMine() {
@@ -189,7 +202,7 @@ async function openNew() {
   if (!configured) return notice('Системата все още се настройва. Подаването на сигнали ще бъде отворено скоро.', 'info');
   if (!currentAccount()) {
     location.hash = 'nov';
-    return login();
+    return openLogin();
   }
   $('#dlg-new').showModal();
   if (!pickMap) {

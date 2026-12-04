@@ -1,5 +1,20 @@
 # Настройка на системата за сигнали – стъпка по стъпка
 
+## Текущо състояние (4.12.2026)
+
+| Стъпка | Състояние |
+|--------|-----------|
+| GitHub Pages, report.ddabnik.net | ✅ публикуван (HTTPS чака DNS промяна в Cloudflare: записът `report` да е „DNS only“) |
+| SharePoint сайт `https://bulmaileu.sharepoint.com/sites/signali`, списък „Сигнали“, библиотека „Снимки на сигнали“ | ✅ създадени с `provisioning/setup-all.ps1` |
+| Достъп на кода до SharePoint (приложение със Sites.Selected, **сертификат**) | ✅ тествано: запис, четене, снимка, изтриване |
+| Вход с Microsoft акаунт (личен и служебен) | ✅ приложение „Сигнали Д.Дъбник – вход“, `MS_CLIENT_ID` е в GitHub |
+| Сървър (Azure Functions) | ⏳ стъпка 4 |
+| Вход с Google / Facebook / имейл (External ID) | ⏳ стъпка 5 (по желание) |
+
+> **Пароли за приложения са забранени** от политиката на tenant-а bulmail.eu, затова кодът ползва сертификат (`.secrets/graph-app.key`, не е в git, важи до 3.12.2028).
+> В Azure Function задайте `GRAPH_CERT_PRIVATE_KEY` = съдържанието на ключа и `GRAPH_CERT_THUMBPRINT`, вместо `GRAPH_CLIENT_SECRET`.
+> Нов сертификат: `openssl req -x509 -newkey rsa:2048 -nodes -keyout .secrets/graph-app.key -out .secrets/graph-app.crt -days 730 -subj "/CN=signals-api-graph"` и после `provisioning/03-cert-and-microsoft-login.ps1 -CertPath ..\.secrets\graph-app.crt`.
+
 Изпълнявайте стъпките по ред. Стойностите, които трябва да запишете, са отбелязани с 📝. Те се попълват в стъпки 4 и 6.
 
 | # | Какво | Къде | Време |

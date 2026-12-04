@@ -1,6 +1,9 @@
 // Minimal Microsoft Graph client (app-only, client credentials) for the SharePoint
 // list "Сигнали" and the photo library. The app has Sites.Selected, so it can only
 // reach the one site it was granted in provisioning/02-graph-app.ps1.
+import { randomUUID } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { importPKCS8, SignJWT } from 'jose';
 
 const GRAPH = 'https://graph.microsoft.com/v1.0';
 let cached = { token: null, expires: 0 };
@@ -11,18 +14,48 @@ function env(name) {
   return v;
 }
 
+let signingKey;
+
+/** Private key PEM from GRAPH_CERT_PRIVATE_KEY (Azure setting, "\n" allowed) or a file path (local dev). */
+function privateKeyPem() {
+  if (process.env.GRAPH_CERT_PRIVATE_KEY) return process.env.GRAPH_CERT_PRIVATE_KEY.replace(/\\n/g, '\n');
+  return readFileSync(env('GRAPH_CERT_PRIVATE_KEY_PATH'), 'utf8');
+}
+
+/**
+ * Certificate-based client assertion (RFC 7523). The tenant's app policy blocks
+ * client secrets, so the app proves its identity with a certificate instead.
+ */
+async function clientAssertion(tokenUrl) {
+  signingKey ??= await importPKCS8(privateKeyPem(), 'RS256');
+  const x5t = Buffer.from(env('GRAPH_CERT_THUMBPRINT').replace(/[^0-9a-f]/gi, ''), 'hex').toString('base64url');
+  return new SignJWT({})
+    .setProtectedHeader({ alg: 'RS256', typ: 'JWT', x5t })
+    .setIssuer(env('GRAPH_CLIENT_ID'))
+    .setSubject(env('GRAPH_CLIENT_ID'))
+    .setAudience(tokenUrl)
+    .setJti(randomUUID())
+    .setNotBefore('0s')
+    .setIssuedAt()
+    .setExpirationTime('10m')
+    .sign(signingKey);
+}
+
 async function token() {
   if (cached.token && Date.now() < cached.expires - 120_000) return cached.token;
+  const tokenUrl = `https://login.microsoftonline.com/${env('GRAPH_TENANT_ID')}/oauth2/v2.0/token`;
   const body = new URLSearchParams({
     client_id: env('GRAPH_CLIENT_ID'),
-    client_secret: env('GRAPH_CLIENT_SECRET'),
     scope: 'https://graph.microsoft.com/.default',
     grant_type: 'client_credentials',
   });
-  const res = await fetch(
-    `https://login.microsoftonline.com/${env('GRAPH_TENANT_ID')}/oauth2/v2.0/token`,
-    { method: 'POST', body }
-  );
+  if (process.env.GRAPH_CLIENT_SECRET) {
+    body.set('client_secret', process.env.GRAPH_CLIENT_SECRET);
+  } else {
+    body.set('client_assertion_type', 'urn:ietf:params:oauth:client-assertion-type:jwt-bearer');
+    body.set('client_assertion', await clientAssertion(tokenUrl));
+  }
+  const res = await fetch(tokenUrl, { method: 'POST', body });
   if (!res.ok) throw new Error(`Graph token request failed: ${res.status} ${await res.text()}`);
   const json = await res.json();
   cached = { token: json.access_token, expires: Date.now() + json.expires_in * 1000 };

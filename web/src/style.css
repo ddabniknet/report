@@ -147,3 +147,22 @@ select, input, textarea {
   .dialog .row { grid-template-columns: 1fr; }
   .fab { bottom: 16px; right: 12px; }
 }
+
+/* Login */
+.dialog.narrow { width: min(440px, 100vw - 16px); }
+.login-options { display: grid; gap: 10px; }
+.login-option {
+  display: grid; gap: 2px; text-align: left; padding: 14px 16px 14px 54px; position: relative;
+  background: #fff; border: 1px solid var(--line); color: var(--ink);
+}
+.login-option:hover { border-color: var(--navy-2); background: #f3ecdc; }
+.login-option small { color: var(--muted); }
+.login-option::before {
+  content: ''; position: absolute; left: 16px; top: 50%; width: 24px; height: 24px; transform: translateY(-50%);
+  background-size: contain; background-repeat: no-repeat;
+}
+.login-option.ms::before {
+  background-image: linear-gradient(#f25022,#f25022), linear-gradient(#7fba00,#7fba00), linear-gradient(#00a4ef,#00a4ef), linear-gradient(#ffb900,#ffb900);
+  background-size: 11px 11px; background-position: 0 0, 13px 0, 0 13px, 13px 13px;
+}
+.login-option.ext::before { content: '👤'; font-size: 22px; line-height: 24px; }

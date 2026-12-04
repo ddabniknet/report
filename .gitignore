@@ -7,3 +7,4 @@ api/src/data/
 .vscode/*
 !.vscode/extensions.json
 *.log
+.secrets/

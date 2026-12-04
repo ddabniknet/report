@@ -12,7 +12,8 @@
   ../shared/catalog.json so Windows PowerShell 5.1 does not garble it.)
 #>
 param(
-  [Parameter(Mandatory)] [string] $SiteUrl
+  [Parameter(Mandatory)] [string] $SiteUrl,
+  [switch] $NoConnect
 )
 $ErrorActionPreference = 'Stop'
 $G = 'https://graph.microsoft.com/v1.0'
@@ -22,7 +23,7 @@ if (-not (Get-Module -ListAvailable Microsoft.Graph.Authentication)) {
   Install-Module Microsoft.Graph.Authentication -Scope CurrentUser -Force -AllowClobber
 }
 Import-Module Microsoft.Graph.Authentication
-Connect-MgGraph -Scopes 'Sites.Manage.All' -NoWelcome
+if (-not $NoConnect) { Connect-MgGraph -Scopes 'Sites.Manage.All' -NoWelcome }
 
 function Read-Json($path) {
   [System.IO.File]::ReadAllText((Resolve-Path $path), [System.Text.Encoding]::UTF8) | ConvertFrom-Json
@@ -115,3 +116,5 @@ Write-Host 'Done. Put these in the Azure Function app settings:' -ForegroundColo
 Write-Host "SP_SITE_ID  = $($site.id)"
 Write-Host "SP_LIST_ID  = $($list.id)"
 Write-Host "SP_DRIVE_ID = $($drive.id)"
+
+[pscustomobject]@{ SP_SITE_ID = $site.id; SP_LIST_ID = $list.id; SP_DRIVE_ID = $drive.id; SiteWebUrl = $site.webUrl }

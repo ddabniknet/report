@@ -1,24 +1,94 @@
 {
+  "site": {
+    "displayName": "Сигнали Д.Дъбник",
+    "mailNickname": "signali",
+    "description": "Сигнали от граждани – Община Долни Дъбник (report.ddabnik.net). Работно място на редакцията."
+  },
   "signalsList": {
     "name": "Signals",
     "displayName": "Сигнали",
     "description": "Сигнали от граждани – Община Долни Дъбник (report.ddabnik.net)",
     "titleDisplayName": "Заглавие",
     "columns": [
-      { "name": "Description",    "displayName": "Описание",            "type": "note" },
-      { "name": "Category",       "displayName": "Категория",           "type": "choice", "source": "categories", "indexed": true },
-      { "name": "Settlement",     "displayName": "Населено място",      "type": "choice", "source": "settlements", "indexed": true },
-      { "name": "Address",        "displayName": "Адрес / ориентир",    "type": "text" },
-      { "name": "Latitude",       "displayName": "Географска ширина",   "type": "number" },
-      { "name": "Longitude",      "displayName": "Географска дължина",  "type": "number" },
-      { "name": "Status",         "displayName": "Статус",              "type": "choice", "source": "statuses", "indexed": true, "defaultFirst": true },
-      { "name": "IsPublic",       "displayName": "Публикуван",          "type": "boolean", "indexed": true },
-      { "name": "PublicResponse", "displayName": "Публичен отговор",    "type": "note" },
-      { "name": "InternalNotes",  "displayName": "Вътрешни бележки",    "type": "note" },
-      { "name": "PhotoCount",     "displayName": "Брой снимки",         "type": "number" },
-      { "name": "ReporterId",     "displayName": "ID на подателя",      "type": "text", "indexed": true },
-      { "name": "ReporterName",   "displayName": "Име на подателя",     "type": "text" },
-      { "name": "ReporterEmail",  "displayName": "Имейл на подателя",   "type": "text" }
+      {
+        "name": "Description",
+        "displayName": "Описание",
+        "type": "note"
+      },
+      {
+        "name": "Category",
+        "displayName": "Категория",
+        "type": "choice",
+        "source": "categories",
+        "indexed": true
+      },
+      {
+        "name": "Settlement",
+        "displayName": "Населено място",
+        "type": "choice",
+        "source": "settlements",
+        "indexed": true
+      },
+      {
+        "name": "Address",
+        "displayName": "Адрес / ориентир",
+        "type": "text"
+      },
+      {
+        "name": "Latitude",
+        "displayName": "Географска ширина",
+        "type": "number"
+      },
+      {
+        "name": "Longitude",
+        "displayName": "Географска дължина",
+        "type": "number"
+      },
+      {
+        "name": "Status",
+        "displayName": "Статус",
+        "type": "choice",
+        "source": "statuses",
+        "indexed": true,
+        "defaultFirst": true
+      },
+      {
+        "name": "IsPublic",
+        "displayName": "Публикуван",
+        "type": "boolean",
+        "indexed": true
+      },
+      {
+        "name": "PublicResponse",
+        "displayName": "Публичен отговор",
+        "type": "note"
+      },
+      {
+        "name": "InternalNotes",
+        "displayName": "Вътрешни бележки",
+        "type": "note"
+      },
+      {
+        "name": "PhotoCount",
+        "displayName": "Брой снимки",
+        "type": "number"
+      },
+      {
+        "name": "ReporterId",
+        "displayName": "ID на подателя",
+        "type": "text",
+        "indexed": true
+      },
+      {
+        "name": "ReporterName",
+        "displayName": "Име на подателя",
+        "type": "text"
+      },
+      {
+        "name": "ReporterEmail",
+        "displayName": "Имейл на подателя",
+        "type": "text"
+      }
     ]
   },
   "photoLibrary": {
@@ -28,5 +98,10 @@
   },
   "graphApp": {
     "displayName": "Signals API - Graph (report.ddabnik.net)"
+  },
+  "microsoftLogin": {
+    "displayName": "Сигнали Д.Дъбник – вход",
+    "consentName": "Подаване на сигнали",
+    "consentDescription": "Позволява на report.ddabnik.net да подава сигнали от ваше име и да показва вашите сигнали."
   }
 }

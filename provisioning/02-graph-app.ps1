@@ -14,7 +14,8 @@
 #>
 param(
   [Parameter(Mandatory)] [string] $SiteUrl,
-  [int] $SecretMonths = 24
+  [int] $SecretMonths = 24,
+  [switch] $NoConnect
 )
 $ErrorActionPreference = 'Stop'
 $G = 'https://graph.microsoft.com/v1.0'
@@ -24,7 +25,7 @@ if (-not (Get-Module -ListAvailable Microsoft.Graph.Authentication)) {
   Install-Module Microsoft.Graph.Authentication -Scope CurrentUser -Force -AllowClobber
 }
 Import-Module Microsoft.Graph.Authentication
-Connect-MgGraph -NoWelcome -Scopes 'Application.ReadWrite.All', 'AppRoleAssignment.ReadWrite.All', 'Sites.FullControl.All'
+if (-not $NoConnect) { Connect-MgGraph -NoWelcome -Scopes 'Application.ReadWrite.All', 'AppRoleAssignment.ReadWrite.All', 'Sites.FullControl.All' }
 
 function Invoke-Graph($method, $uri, $body) {
   if ($null -ne $body) {
@@ -86,6 +87,9 @@ $secret = Invoke-Graph POST "$G/applications/$($app.id)/addPassword" @{
   passwordCredential = @{ displayName = 'azure-function'; endDateTime = (Get-Date).AddMonths($SecretMonths).ToUniversalTime().ToString('o') }
 }
 
+if ($NoConnect) {
+  return [pscustomobject]@{ GRAPH_TENANT_ID = $tenantId; GRAPH_CLIENT_ID = $app.appId; GRAPH_CLIENT_SECRET = $secret.secretText; SecretExpires = $secret.endDateTime }
+}
 Write-Host ''
 Write-Host 'Done. Put these in the Azure Function app settings:' -ForegroundColor Green
 Write-Host "GRAPH_TENANT_ID     = $tenantId"

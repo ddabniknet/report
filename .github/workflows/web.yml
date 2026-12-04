@@ -29,6 +29,7 @@ jobs:
       - run: npm ci
       - run: npm run build
         env:
+          VITE_MS_CLIENT_ID: ${{ vars.MS_CLIENT_ID }}
           VITE_CIAM_SUBDOMAIN: ${{ vars.CIAM_TENANT_SUBDOMAIN }}
           VITE_CIAM_CLIENT_ID: ${{ vars.CIAM_CLIENT_ID }}
           VITE_API_BASE: ${{ vars.API_BASE }}
