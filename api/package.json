@@ -9,7 +9,6 @@
     "prestart": "npm run copy-shared",
     "start": "node server.mjs",
     "dev": "npm run copy-shared && node --watch server.mjs",
-    "provision-users": "node scripts/provision-users.mjs",
     "test": "node --test test/*.test.js"
   },
   "engines": {
