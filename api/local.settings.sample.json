@@ -1,0 +1,19 @@
+{
+  "IsEncrypted": false,
+  "Values": {
+    "FUNCTIONS_WORKER_RUNTIME": "node",
+    "AzureWebJobsStorage": "UseDevelopmentStorage=true",
+
+    "CIAM_TENANT_ID": "<ID на външния (External ID) tenant>",
+    "CIAM_TENANT_SUBDOMAIN": "<поддомейн, напр. ddabniksignali>",
+    "CIAM_CLIENT_ID": "<Application (client) ID на приложението 'Сигнали Д.Дъбник'>",
+
+    "GRAPH_TENANT_ID": "<ID на Microsoft 365 tenant-а>",
+    "GRAPH_CLIENT_ID": "<Client ID от provisioning/02-graph-app.ps1>",
+    "GRAPH_CLIENT_SECRET": "<Secret от provisioning/02-graph-app.ps1>",
+
+    "SP_SITE_ID": "<от provisioning/01-sharepoint.ps1>",
+    "SP_LIST_ID": "<от provisioning/01-sharepoint.ps1>",
+    "SP_DRIVE_ID": "<от provisioning/01-sharepoint.ps1>"
+  }
+}

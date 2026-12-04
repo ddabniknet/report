@@ -1,0 +1,9 @@
+node_modules/
+dist/
+.env.local
+.env.*.local
+api/local.settings.json
+api/src/data/
+.vscode/*
+!.vscode/extensions.json
+*.log

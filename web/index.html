@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="bg">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Сигнали – Община Долни Дъбник | Д.Дъбник.НЕТ</title>
+  <meta name="description" content="Подайте сигнал за проблем в Община Долни Дъбник – дупки, осветление, отпадъци, ВиК и други. Следете решаването му на картата.">
+  <meta name="theme-color" content="#0f2028">
+  <meta property="og:title" content="Сигнали – Община Долни Дъбник">
+  <meta property="og:description" content="Подайте сигнал за проблем и следете решаването му на картата.">
+  <meta property="og:image" content="https://report.ddabnik.net/img/logo-dark.png">
+  <link rel="icon" href="/img/icon.gif">
+  <link rel="stylesheet" href="/src/style.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="https://ddabnik.net" title="Към Д.Дъбник.НЕТ">
+      <img src="/img/icon.gif" alt="" width="44" height="44">
+      <span>
+        <strong>Сигнали</strong>
+        <small>Община Долни Дъбник · Д.Дъбник.НЕТ</small>
+      </span>
+    </a>
+    <nav class="account" id="account" aria-live="polite"></nav>
+  </header>
+
+  <div class="notice" id="notice" hidden></div>
+
+  <section class="filters" aria-label="Филтри">
+    <select id="f-category" aria-label="Категория"><option value="">Всички категории</option></select>
+    <select id="f-settlement" aria-label="Населено място"><option value="">Всички населени места</option></select>
+    <select id="f-status" aria-label="Статус"><option value="">Всички статуси</option></select>
+    <span class="count" id="count"></span>
+  </section>
+
+  <main class="layout">
+    <div id="map" class="map" role="region" aria-label="Карта на сигналите"></div>
+    <aside class="list" aria-label="Списък на сигналите">
+      <ol id="list"></ol>
+    </aside>
+  </main>
+
+  <button class="fab" id="new-signal" type="button">＋ Подай сигнал</button>
+
+  <!-- Нов сигнал -->
+  <dialog id="dlg-new" class="dialog">
+    <form id="form-new" method="dialog" novalidate>
+      <header><h2>Нов сигнал</h2><button type="button" class="x" data-close aria-label="Затвори">×</button></header>
+      <div class="body">
+        <label>Къде е проблемът? <small>Докоснете картата, за да поставите точка.</small></label>
+        <div id="pick-map" class="pick-map"></div>
+        <button type="button" class="link" id="use-gps">📍 Използвай моето местоположение</button>
+
+        <div class="row">
+          <label>Населено място
+            <select name="settlement" required><option value="">– изберете –</option></select>
+          </label>
+          <label>Адрес / ориентир
+            <input name="address" maxlength="200" placeholder="ул. …, до …">
+          </label>
+        </div>
+
+        <label>Категория
+          <select name="category" required><option value="">– изберете –</option></select>
+        </label>
+        <label>Кратко заглавие
+          <input name="title" required minlength="5" maxlength="120" placeholder="напр. Дълбока дупка на кръстовището">
+        </label>
+        <label>Описание
+          <textarea name="description" required minlength="10" maxlength="3000" rows="4" placeholder="Опишете проблема – откога е, колко е опасен…"></textarea>
+        </label>
+        <label>Снимки <small>(до 3)</small>
+          <input type="file" id="photos" accept="image/*" multiple>
+        </label>
+        <div class="thumbs" id="thumbs"></div>
+
+        <label class="check">
+          <input type="checkbox" name="consent" required>
+          <span>Съгласен/на съм с <a href="/pravila.html" target="_blank">правилата</a> и
+          <a href="/poveritelnost.html" target="_blank">политиката за поверителност</a>.
+          Сигналът ще бъде публикуван след преглед, без моето име.</span>
+        </label>
+        <p class="error" id="form-error" role="alert"></p>
+      </div>
+      <footer>
+        <button type="button" class="secondary" data-close>Отказ</button>
+        <button type="submit" class="primary" id="submit">Изпрати сигнала</button>
+      </footer>
+    </form>
+  </dialog>
+
+  <!-- Детайли -->
+  <dialog id="dlg-detail" class="dialog">
+    <header><h2 id="detail-title"></h2><button type="button" class="x" data-close aria-label="Затвори">×</button></header>
+    <div class="body" id="detail-body"></div>
+  </dialog>
+
+  <!-- Моите сигнали -->
+  <dialog id="dlg-mine" class="dialog">
+    <header><h2>Моите сигнали</h2><button type="button" class="x" data-close aria-label="Затвори">×</button></header>
+    <div class="body"><ol class="mine" id="mine-list"></ol></div>
+  </dialog>
+
+  <footer class="site-footer">
+    <a href="/pravila.html">Правила</a> ·
+    <a href="/poveritelnost.html">Поверителност</a> ·
+    <a href="/iztrivane.html">Изтриване на данни</a> ·
+    <span>Карта © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a></span>
+  </footer>
+
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>

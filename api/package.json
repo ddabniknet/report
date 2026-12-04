@@ -1,0 +1,20 @@
+{
+  "name": "ddabnik-signals-api",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "main": "src/functions/*.js",
+  "scripts": {
+    "copy-shared": "node scripts/copy-shared.mjs",
+    "prestart": "npm run copy-shared",
+    "start": "func start --cors http://localhost:5173",
+    "test": "node --test test/*.test.js"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "@azure/functions": "^4.17.1",
+    "jose": "^6.2.19"
+  }
+}

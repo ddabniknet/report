@@ -1,0 +1,37 @@
+{
+  "categories": [
+    { "id": "roads",     "name": "Пътища и тротоари",          "color": "#b5642c" },
+    { "id": "lighting",  "name": "Улично осветление",          "color": "#d4a017" },
+    { "id": "waste",     "name": "Отпадъци и чистота",         "color": "#5b7f3a" },
+    { "id": "water",     "name": "ВиК и води",                 "color": "#2f6f9f" },
+    { "id": "greenery",  "name": "Паркове и зелени площи",     "color": "#3d9a6a" },
+    { "id": "animals",   "name": "Бездомни животни",           "color": "#8a5a9e" },
+    { "id": "transport", "name": "Транспорт и спирки",         "color": "#4a5bb5" },
+    { "id": "buildings", "name": "Опасни сгради и съоръжения", "color": "#c0392b" },
+    { "id": "other",     "name": "Друго",                      "color": "#6b7378" }
+  ],
+  "settlements": [
+    "Долни Дъбник",
+    "Горни Дъбник",
+    "Петърница",
+    "Крушовица",
+    "Садовец",
+    "Бъркач",
+    "Градина"
+  ],
+  "statuses": [
+    { "id": "new",      "name": "Нов",                     "color": "#6b7378" },
+    { "id": "verified", "name": "Проверен",                "color": "#2f6f9f" },
+    { "id": "sent",     "name": "Изпратен към институция", "color": "#8a5a9e" },
+    { "id": "progress", "name": "В процес",                "color": "#d4a017" },
+    { "id": "resolved", "name": "Решен",                   "color": "#3d9a6a" },
+    { "id": "rejected", "name": "Отхвърлен",               "color": "#c0392b" }
+  ],
+  "limits": {
+    "maxPhotos": 3,
+    "maxPhotoBytes": 2500000,
+    "maxTitle": 120,
+    "maxDescription": 3000,
+    "maxPerUserPerDay": 10
+  }
+}
