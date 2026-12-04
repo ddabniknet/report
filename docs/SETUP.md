@@ -9,7 +9,8 @@
 | Достъп на кода до SharePoint (приложение със Sites.Selected, **сертификат**) | ✅ тествано: запис, четене, снимка, изтриване |
 | Вход с Microsoft акаунт (личен и служебен) | ✅ приложение „Сигнали Д.Дъбник – вход“, `MS_CLIENT_ID` е в GitHub |
 | Сървър (Azure Functions) | ⏳ стъпка 4 |
-| Вход с Google / Facebook / имейл (External ID) | ⏳ стъпка 5 (по желание) |
+| Вход с Google / Facebook / имейл и парола (External ID) | ⏳ стъпка 5: външен tenant, после `provisioning/04-external-id.ps1` |
+| Вход без публикуван сървър | ✅ входът работи и без API; локално всичко (вход + запис в SharePoint) работи с `npm run dev` в `api` и `web` |
 
 > **Пароли за приложения са забранени** от политиката на tenant-а bulmail.eu, затова кодът ползва сертификат (`.secrets/graph-app.key`, не е в git, важи до 3.12.2028).
 > В Azure Function задайте `GRAPH_CERT_PRIVATE_KEY` = съдържанието на ключа и `GRAPH_CERT_THUMBPRINT`, вместо `GRAPH_CLIENT_SECRET`.
@@ -88,22 +89,18 @@ Entra admin center (entra.microsoft.com) → **Overview → Manage tenants → C
 
 **Превключете се в новия tenant** (горе вдясно → Switch tenant) за всички следващи стъпки.
 
-### 5.2 Регистрация на приложението
-**App registrations → New registration**
-- Name: „Сигнали Д.Дъбник“, Supported account types: *Accounts in this organizational directory only*
-- Redirect URI: платформа **Single-page application (SPA)** → `https://report.ddabnik.net/`
-- След създаване: **Authentication → Add URI** `http://localhost:5173/`
-- 📝 `CIAM_CLIENT_ID` = Application (client) ID
+### 5.2 Приложение и потребителски поток (със скрипт)
+```powershell
+cd provisioning
+.\04-external-id.ps1 -Tenant <sub>.onmicrosoft.com
+```
+Скриптът иска вход с код (device code) като администратор на **външния** tenant и създава:
+- приложение „Сигнали Д.Дъбник“ (SPA, `https://report.ddabnik.net/` и `http://localhost:5173/`, scope `Signals.Write`, admin consent);
+- потребителски поток „Вход и регистрация – сигнали“ с **регистрация с имейл и парола** (имейлът се потвърждава с код);
+- Google и Facebook, ако ключовете им са попълнени в `.secrets/social-login.json` (шаблон: `provisioning/social-login.sample.json`; папката не се качва в git).
 
-**Expose an API**
-- Application ID URI → **Add** → оставете `api://<client-id>` → Save
-- **Add a scope**: name `Signals.Write`, Who can consent: *Admins and users*, описание „Подаване на сигнали“.
-
-**API permissions → Add a permission → My APIs → Сигнали Д.Дъбник → Signals.Write** → **Grant admin consent**.
-
-**Manifest:** намерете `"requestedAccessTokenVersion"` (в `api`) и го задайте на **2**.
-
-**Token configuration → Add optional claim → Access → `email`**.
+Попълва `CIAM_*` в `api/local.settings.json` и `VITE_CIAM_*` в `web/.env.local` и показва точните redirect адреси за Google и Facebook.
+След като добавите ключовете за Google/Facebook, пуснете скрипта отново – той само допълва.
 
 ### 5.3 Google
 1. console.cloud.google.com → нов проект „Сигнали Д.Дъбник“.
@@ -115,7 +112,7 @@ Entra admin center (entra.microsoft.com) → **Overview → Manage tenants → C
    https://<sub>.ciamlogin.com/<id>/federation/oauth2
    https://<sub>.ciamlogin.com/<sub>.onmicrosoft.com/federation/oauth2
    ```
-4. Entra (външният tenant) → **External Identities → All identity providers → Google** → поставете Client ID и Client secret.
+4. Client ID и Client secret → в `.secrets/social-login.json` (`google`) → пуснете `04-external-id.ps1` отново.
 
 ### 5.4 Facebook
 1. developers.facebook.com → **Create app** → *Authenticate and request data from users with Facebook Login*.
@@ -128,18 +125,11 @@ Entra admin center (entra.microsoft.com) → **Overview → Manage tenants → C
    https://<sub>.ciamlogin.com/<sub>.onmicrosoft.com/federation/oauth2
    ```
 4. Permissions: `email` и `public_profile`. Превключете приложението в **Live**. Може да е нужна *Business verification*.
-5. Entra → **All identity providers → Facebook** → App ID и App secret.
+5. App ID и App secret → в `.secrets/social-login.json` (`facebook`) → пуснете `04-external-id.ps1` отново.
 
 > Точните redirect адреси Entra показва и на страницата на всеки доставчик. Ако се различават от горните, ползвайте тези от Entra.
 
-### 5.5 Потребителски поток
-**External Identities → User flows → New user flow**
-- Name: `signup-signin`
-- Identity providers: **Email with password**, **Google**, **Facebook**
-- User attributes: **Display Name**
-- После в потока → **Applications → Add application** → „Сигнали Д.Дъбник“.
-
-### 5.6 Брандиране
+### 5.5 Брандиране
 **Company branding → Default sign-in → Edit**: лого (`web/public/img/logo-dark.png`), фон `#0f2028`. **Languages → Add Bulgarian** (по желание с преведени текстове).
 
 ## 6. Свързване в GitHub
@@ -186,7 +176,8 @@ Repo → **Settings → Secrets and variables → Actions**
 # API
 cd api && npm install
 cp local.settings.sample.json local.settings.json   # попълнете стойностите
-npm start                                            # нужен е Azure Functions Core Tools v4
+npm run dev                                          # http://localhost:7071/api, без Azure Functions Core Tools
+npm start                                            # същото през Azure Functions Core Tools v4 (по избор)
 
 # Уебсайт
 cd web && npm install

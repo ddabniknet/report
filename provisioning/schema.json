@@ -103,5 +103,12 @@
     "displayName": "Сигнали Д.Дъбник – вход",
     "consentName": "Подаване на сигнали",
     "consentDescription": "Позволява на report.ddabnik.net да подава сигнали от ваше име и да показва вашите сигнали."
+  },
+  "externalId": {
+    "appDisplayName": "Сигнали Д.Дъбник",
+    "userFlowName": "Вход и регистрация – сигнали",
+    "consentName": "Подаване на сигнали",
+    "consentDescription": "Позволява на сайта да подава и показва вашите сигнали към Д.Дъбник.НЕТ.",
+    "displayNameLabel": "Име и фамилия"
   }
 }

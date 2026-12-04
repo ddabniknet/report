@@ -2,7 +2,7 @@ import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import { createSignal, fetchMySignals, fetchPublicSignals, photoUrl } from './api.js';
 import { availableProviders, currentAccount, initAuth, login, logout } from './auth.js';
-import { catalog, categoryByName, configured, statusByName } from './config.js';
+import { apiReady, catalog, categoryByName, loginReady, statusByName } from './config.js';
 import { prepareJpeg } from './photos.js';
 
 const $ = (sel) => document.querySelector(sel);
@@ -105,7 +105,7 @@ function openDetail(s) {
 }
 
 async function loadSignals() {
-  if (!configured) return;
+  if (!apiReady) return;
   try {
     signals = await fetchPublicSignals();
     render();
@@ -119,12 +119,12 @@ async function loadSignals() {
 function renderAccount() {
   const nav = $('#account');
   const acc = currentAccount();
-  if (!configured) return nav.replaceChildren();
+  if (!loginReady) return nav.replaceChildren();
   if (acc) {
-    nav.replaceChildren(
+    nav.replaceChildren(...[
       el('span', { class: 'who' }, acc.name || acc.username || 'Профил'),
-      el('button', { type: 'button', class: 'secondary small', onclick: openMine }, 'Моите сигнали'),
-      el('button', { type: 'button', class: 'link small', onclick: logout }, 'Изход'));
+      apiReady && el('button', { type: 'button', class: 'secondary small', onclick: openMine }, 'Моите сигнали'),
+      el('button', { type: 'button', class: 'link small', onclick: logout }, 'Изход')].filter(Boolean));
   } else {
     nav.replaceChildren(el('button', { type: 'button', class: 'primary small', onclick: openLogin }, 'Вход / Регистрация'));
   }
@@ -136,6 +136,12 @@ const PROVIDER_LABELS = {
 };
 
 function openLogin() {
+  // MSAL needs Web Crypto, which browsers expose only over https (or on localhost).
+  if (!window.isSecureContext) {
+    $('#login-options').replaceChildren(el('p', { class: 'error' },
+      'Входът работи само през защитена връзка. Отворете ', el('a', { href: 'https://' + location.host + location.pathname }, 'https://' + location.host), '.'));
+    return $('#dlg-login').showModal();
+  }
   $('#login-options').replaceChildren(...availableProviders.map((p) =>
     el('button', { type: 'button', class: `login-option ${PROVIDER_LABELS[p].cls}`, onclick: () => login(p) },
       el('strong', {}, PROVIDER_LABELS[p].text),
@@ -199,11 +205,12 @@ function setPick(lat, lng) {
 }
 
 async function openNew() {
-  if (!configured) return notice('Системата все още се настройва. Подаването на сигнали ще бъде отворено скоро.', 'info');
+  if (!loginReady) return notice('Системата все още се настройва. Подаването на сигнали ще бъде отворено скоро.', 'info');
   if (!currentAccount()) {
     location.hash = 'nov';
     return openLogin();
   }
+  if (!apiReady) return notice('Вие сте влезли успешно. Подаването на сигнали ще бъде отворено съвсем скоро.', 'info');
   $('#dlg-new').showModal();
   if (!pickMap) {
     pickMap = L.map('pick-map').setView(map.getCenter(), Math.max(map.getZoom(), 12));
@@ -303,8 +310,8 @@ for (const dlg of document.querySelectorAll('dialog')) {
 /* ---------- Start ---------- */
 
 (async () => {
-  if (!configured) notice('Системата за сигнали се настройва. Скоро ще можете да подавате сигнали.', 'info');
-  await initAuth();
+  if (!apiReady) notice('Системата за сигнали се настройва. Вече можете да влезете или да се регистрирате; подаването на сигнали ще бъде отворено скоро.', 'info');
+  if (window.isSecureContext) await initAuth().catch((e) => console.warn('Auth init failed', e));
   renderAccount();
   await loadSignals();
   const after = sessionStorage.getItem('afterLogin');

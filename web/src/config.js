@@ -8,6 +8,7 @@ export const config = {
   apiBase: (import.meta.env.VITE_API_BASE || '').replace(/\/$/, ''),
 };
 const hasLogin = Boolean(config.msClientId || (config.ciamSubdomain && config.clientId));
-export const configured = Boolean(hasLogin && config.apiBase);
+export const loginReady = hasLogin;
+export const apiReady = Boolean(config.apiBase);
 export const categoryByName = Object.fromEntries(catalog.categories.map((c) => [c.name, c]));
 export const statusByName = Object.fromEntries(catalog.statuses.map((s) => [s.name, s]));
