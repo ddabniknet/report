@@ -26,6 +26,6 @@ SP_USERS_LIST_ID = "d7b984c6-1589-4fba-921d-312e5b62cd60"
 MS_CLIENT_ID = "34a532e7-b448-46dd-98f9-9292cec7dd9b"
 API_PUBLIC_URL = "https://report-api.ddabnik.net/api"
 SITE_ORIGINS = "https://report.ddabnik.net"
-MAIL_FROM = ""  # set to noreply.report@ddabnik.net once 05-mail.ps1 has run
+MAIL_FROM = "noreply.report@ddabnik.net"
 GOOGLE_CLIENT_ID = ""
 FACEBOOK_APP_ID = ""

@@ -9,7 +9,7 @@
 | SharePoint: „Сигнали“, „Снимки на сигнали“, „Потребители“ (+ роли, публично име, GPS точност) | ✅ |
 | Регистрация с имейл и парола, вход с Microsoft | ✅ |
 | Операторски панел **/operator.html** (статуси, публикуване, отговори, потребители и роли) | ✅ |
-| Имейли от **noreply.report@ddabnik.net** (код при регистрация, забравена парола, известия за статус) | ⏳ `provisioning/05-mail.ps1`, после `MAIL_FROM` в `api/wrangler.toml` |
+| Имейли от **noreply.report@ddabnik.net** (код при регистрация, забравена парола, известия за статус) | ✅ |
 | Вход с Google / Facebook | ⏳ стъпка 5: ключове от Google и Meta |
 
 > **Без Azure.** Сайтът е в GitHub Pages (DNS записът `report` е „DNS only“), а API-то е Cloudflare Worker
@@ -110,7 +110,7 @@ Redirect адресите сочат към API-то: `<API_PUBLIC_URL>` = `http
 
 ## 6. Имейли с кодове (потвърждаване на имейла, забравена парола)
 
-Споделената кутия **noreply.report@ddabnik.net** вече съществува. Пуснете:
+Споделената кутия **noreply.report@ddabnik.net** е настроена ✅. При нужда (напр. нова кутия) пуснете:
 ```powershell
 .\05-mail.ps1 -Mailbox noreply.report@ddabnik.net
 ```

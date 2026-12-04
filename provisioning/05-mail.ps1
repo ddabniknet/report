@@ -11,6 +11,7 @@
 param(
   [Parameter(Mandatory)] [string] $Mailbox,
   [string] $AppId,
+  [string] $ServicePrincipalId,
   [string] $DisplayName = 'DDabnik.NET Signali (noreply)',
   [switch] $NoConnect
 )
@@ -22,15 +23,19 @@ $apiSettings = "$PSScriptRoot\..\api\local.settings.json"
 $settings = Read-Utf8 $apiSettings | ConvertFrom-Json
 if (-not $AppId) { $AppId = $settings.Values.GRAPH_CLIENT_ID }
 
-# Object id of the app's service principal in Entra.
-Import-Module Microsoft.Graph.Authentication
-if (-not $NoConnect) { Connect-MgGraph -UseDeviceCode -NoWelcome -ContextScope Process -Scopes 'Application.Read.All' }
-$sp = (Invoke-MgGraphRequest GET "https://graph.microsoft.com/v1.0/servicePrincipals?`$filter=appId eq '$AppId'&`$select=id,displayName").value[0]
-if (-not $sp) { throw "Service principal for $AppId not found." }
+# Object id of the app's service principal in Entra. With -ServicePrincipalId, Microsoft Graph is not
+# loaded at all: in Windows PowerShell 5.1 the Graph and Exchange modules ship conflicting MSAL versions.
+if ($ServicePrincipalId) { $sp = [pscustomobject]@{ id = $ServicePrincipalId } } else {
+  Import-Module Microsoft.Graph.Authentication
+  if (-not $NoConnect) { Connect-MgGraph -UseDeviceCode -NoWelcome -ContextScope Process -Scopes 'Application.Read.All' }
+  $sp = (Invoke-MgGraphRequest GET "https://graph.microsoft.com/v1.0/servicePrincipals?`$filter=appId eq '$AppId'&`$select=id,displayName").value[0]
+}
+if (-not $sp){ throw "Service principal for $AppId not found." }
 
 Import-Module ExchangeOnlineManagement
-# Device-code sign-in needs PowerShell 7; Windows PowerShell 5.1 opens a normal sign-in window.
-if ($PSVersionTable.PSVersion.Major -ge 7) { Connect-ExchangeOnline -Device -ShowBanner:$false } else { Connect-ExchangeOnline -ShowBanner:$false }
+# Device-code sign-in needs PowerShell 7; Windows PowerShell 5.1 signs in through the browser (-DisableWAM: the
+# Windows broker fails without a console window).
+if ($PSVersionTable.PSVersion.Major -ge 7) { Connect-ExchangeOnline -Device -ShowBanner:$false } else { Connect-ExchangeOnline -ShowBanner:$false -DisableWAM }
 $mbx = Get-EXOMailbox -Identity $Mailbox -ErrorAction SilentlyContinue
 if (-not $mbx) {
   Write-Host "Creating shared mailbox $Mailbox..."

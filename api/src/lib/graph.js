@@ -83,7 +83,9 @@ export async function graph(method, path, { json, body, headers = {}, raw = fals
       throw new Error(`Graph ${method} ${path} failed: ${res.status} ${await res.text()}`);
     }
     if (raw) return res;
-    return res.status === 204 ? null : res.json();
+    // 202 (sendMail) and 204 come with an empty body.
+    const text = await res.text();
+    return text ? JSON.parse(text) : null;
   }
 }
 
