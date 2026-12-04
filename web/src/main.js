@@ -10,6 +10,7 @@ import {
   addComment, createSignal, deleteMe, fetchActivity, fetchMySignals, fetchProfile, fetchPublicSignals,
   fetchRanking, photoUrl, toggleConfirm, toggleFollow, updateMe,
 } from './api.js';
+import { siteFooter } from './brand.js';
 import { currentUser, initAuth, logout } from './auth.js';
 import { apiReady, catalog, categoryByName } from './config.js';
 import { initLogin, showLogin } from './login.js';
@@ -68,6 +69,8 @@ async function route() {
   else if (r.view === 'login') showLogin();
 }
 window.addEventListener('hashchange', route);
+// Publisher, social channels and data controller (the profile view adds its own after each render).
+for (const sel of ['#v-list', '#v-rank', '#v-login', '.map-aside']) $(sel).append(siteFooter());
 document.addEventListener('click', (e) => {
   const back = e.target.closest('[data-back]');
   if (back && navCount > 1) { e.preventDefault(); history.back(); }
@@ -764,8 +767,8 @@ async function renderMe() {
         el('button', { type: 'button', class: 'btn danger', onclick: async () => {
           if (!confirm('Сигурни ли сте? Профилът ще бъде изтрит окончателно.')) return;
           try { await deleteMe(); logout(); state.profile = null; renderAccount(); toast('Профилът ви е изтрит.', 'success'); location.hash = '#/'; } catch (err) { toast(err.message, 'error'); }
-        } }, 'Изтрий профила ми')),
-      el('p', { class: 'muted small' }, el('a', { href: '/pravila.html' }, 'Правила'), ' · ', el('a', { href: '/poveritelnost.html' }, 'Поверителност'), ' · ', el('a', { href: '/iztrivane.html' }, 'Изтриване на данни'), ' · ', el('a', { href: 'https://ddabnik.net' }, 'Д.Дъбник.НЕТ'))),
+        } }, 'Изтрий профила ми'))),
+    siteFooter(),
   );
 }
 

@@ -127,6 +127,8 @@ body:not([data-view]) .topbar { display: flex; }
 .brand { font: 700 18px var(--display); color: var(--ink); text-decoration: none; margin-right: 18px; display: flex; align-items: center; gap: 10px; }
 .brand img { border-radius: 50%; }
 .brand span { color: var(--green); }
+.brand span:has(> strong) { display: flex; flex-direction: column; color: var(--ink); line-height: 1.2; }
+.brand small { font: 600 12px var(--sans); color: var(--muted); }
 .topnav { display: flex; gap: 4px; }
 .topnav a { font: 700 14px var(--sans); color: #3E4E46; text-decoration: none; padding: 10px 14px; border-radius: 12px; }
 .topnav a[aria-current] { background: var(--green-soft); color: var(--green-d); }
@@ -372,3 +374,20 @@ body:not([data-view]) main.page h2 { margin-top: 18px; }
   .me-head { margin: 0; border-radius: 24px; }
   .sticky-submit { left: 0; }
 }
+
+/* ---------- Site footer: publisher, social channels, data controller ---------- */
+.site-foot { margin-top: 8px; padding: 20px 4px calc(8px + var(--safe-b)); border-top: 1px solid var(--line); display: flex; flex-direction: column; gap: 12px; color: var(--muted); font-size: 13px; }
+.foot-brand { display: flex; align-items: center; gap: 12px; color: var(--ink); text-decoration: none; }
+.foot-brand img { border-radius: 12px; flex: none; }
+.foot-brand strong { display: block; font: 700 16px var(--display); }
+.foot-brand small { color: var(--muted); font-size: 13px; }
+.foot-follow { margin: 4px 0 -4px; font-weight: 800; color: var(--ink); font-size: 14px; }
+.social { display: flex; flex-wrap: wrap; gap: 8px; }
+.soc { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 16px 0 12px; border-radius: 999px; background: var(--c); color: #fff; font-weight: 800; font-size: 14px; text-decoration: none; }
+.soc:hover { filter: brightness(1.08); }
+.soc:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+.foot-legal, .foot-links { margin: 0; line-height: 1.5; }
+.site-foot a:not(.soc):not(.foot-brand) { color: inherit; }
+/* The phone map has no room for it; the desktop side panel shows it below the list. */
+.map-aside > .site-foot { display: none; }
+@media (min-width: 900px) { .map-aside > .site-foot { display: flex; } }

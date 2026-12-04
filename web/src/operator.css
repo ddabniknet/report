@@ -3,6 +3,7 @@ body.op { display: flex; min-height: 100dvh; background: var(--ground); }
 .op-side { width: 240px; flex: none; background: var(--ink); color: #C9D6CF; padding: 20px 14px; display: flex; flex-direction: column; gap: 4px; position: sticky; top: 0; height: 100dvh; overflow-y: auto; }
 .op-brand { font: 700 16px var(--display); color: #fff; text-decoration: none; padding: 0 8px 16px; }
 .op-brand span { color: var(--gold); }
+.op-brand img { border-radius: 10px; vertical-align: middle; margin-right: 8px; }
 .op-nav { display: flex; flex-direction: column; gap: 2px; }
 .op-link { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 12px; font: 700 14px var(--sans); color: #C9D6CF; text-decoration: none; background: none; border: 0; width: 100%; text-align: left; min-height: 44px; }
 .op-link:hover { background: var(--ink-2); color: #fff; }
