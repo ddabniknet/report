@@ -32,21 +32,18 @@ function glyph(path) {
 }
 
 export const socialLinks = () => el('div', { class: 'social' }, SOCIAL.map((s) =>
-  el('a', { class: `soc ${s.id}`, href: s.href, target: '_blank', rel: 'noopener', 'aria-label': s.label, style: `--c:${s.color}` }, glyph(s.path), el('span', {}, s.name))));
+  el('a', { class: `soc ${s.id}`, href: s.href, target: '_blank', rel: 'noopener', 'aria-label': s.label, title: s.name, style: `--c:${s.color}` }, glyph(s.path))));
 
+/** Compact footer: logo and social icons on one row, the data controller on one small line. */
 export function siteFooter() {
   const c = CONTROLLER;
   return el('footer', { class: 'site-foot' },
-    el('a', { class: 'foot-brand', href: 'https://ddabnik.net' },
-      el('img', { src: '/img/logo-192.png', alt: '', width: 48, height: 48, loading: 'lazy' }),
-      el('span', {}, el('strong', {}, 'Д.Дъбник.НЕТ'), el('small', {}, 'Новини и сигнали от община Долни Дъбник'))),
-    el('p', { class: 'foot-follow' }, 'Последвайте ни'),
-    socialLinks(),
+    el('div', { class: 'foot-row' },
+      el('a', { class: 'foot-brand', href: 'https://ddabnik.net' },
+        el('img', { src: '/img/logo-192.png', alt: '', width: 32, height: 32, loading: 'lazy' }), 'Д.Дъбник.НЕТ'),
+      socialLinks()),
     el('p', { class: 'foot-legal' },
-      `Администратор на лични данни: ${c.name}, ЕИК ${c.eik}, ${c.address}. `,
-      el('a', { href: `mailto:${c.email}` }, c.email)),
-    el('p', { class: 'foot-links' },
-      el('a', { href: '/pravila.html' }, 'Правила'), ' · ',
+      `Администратор на лични данни: ${c.name}, ЕИК ${c.eik} · `,
       el('a', { href: '/poveritelnost.html' }, 'Поверителност'), ' · ',
-      el('a', { href: '/iztrivane.html' }, 'Изтриване на данни')));
+      el('a', { href: '/pravila.html' }, 'Правила')));
 }
