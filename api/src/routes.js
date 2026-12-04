@@ -151,7 +151,7 @@ routes.push({
       } catch (err) { context.warn('Points not awarded', err); }
 
       context.log(`Signal ${item.id} created`);
-      await signalReceived(item.id, { ...fields, ReporterId: user.id, ReporterName: user.name, ReporterEmail: user.email }, context);
+      await signalReceived(item.id, { ...fields, ReporterId: user.id, ReporterName: user.name, ReporterEmail: user.email }, points, context);
       return json(201, { id: Number(item.id), photos: uploaded, photosFailed: photos.length - uploaded, points });
     } catch (err) {
       return fail(context, err);

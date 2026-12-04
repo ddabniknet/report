@@ -115,9 +115,10 @@ export const adminRoutes = [
     };
     // Points for the reporter (each event pays once).
     const reporter = userItemId(old.ReporterId);
+    change.earned = 0;
     try {
-      if (change.published) await award(reporter, POINTS.publish, `Сигнал № ${id} публикуван`, { key: `publish:${id}`, signalId: id, counter: 'ApprovedCount' });
-      if (change.status === 'Решен') await award(reporter, POINTS.resolve, `Сигнал № ${id} решен`, { key: `resolve:${id}`, signalId: id });
+      if (change.published && await award(reporter, POINTS.publish, `Сигнал № ${id} публикуван`, { key: `publish:${id}`, signalId: id, counter: 'ApprovedCount' }) !== null) change.earned += POINTS.publish;
+      if (change.status === 'Решен' && await award(reporter, POINTS.resolve, `Сигнал № ${id} решен`, { key: `resolve:${id}`, signalId: id }) !== null) change.earned += POINTS.resolve;
       if (change.status === 'Отхвърлен' && body.penalty !== false) {
         await award(reporter, POINTS.reject, `Сигнал № ${id} отхвърлен`, { key: `reject:${id}`, signalId: id, counter: 'RejectedCount' });
       }

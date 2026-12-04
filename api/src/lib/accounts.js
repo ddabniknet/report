@@ -3,6 +3,7 @@
 // "facebook:<id>", "microsoft:<tid>:<oid>". Accounts are never merged by email, so nobody can take
 // over someone else's account by registering their address with another method.
 import { activityEnabled, createUser, deleteUser, findUserByKey, getUser, listActivity, listItems, sendMail, deleteActivities, updateActivity, updateFields, updateUser } from './graph.js';
+import { codeEmail } from './emails.js';
 import { AuthError, HttpError, ValidationError } from './errors.js';
 import { CODE_TTL_MS, codeHash, codeMatches, hashPassword, issueSession, newCode, readSession, verifyPassword } from './security.js';
 
@@ -52,11 +53,7 @@ async function sendCode(item, purpose) {
     CodeExpires: new Date(Date.now() + CODE_TTL_MS).toISOString(),
     CodeAttempts: 0,
   });
-  const intro = purpose === 'reset'
-    ? 'Получихме заявка за нова парола за профила Ви в системата за сигнали на Д.Дъбник.НЕТ.'
-    : 'Благодарим за регистрацията в системата за сигнали на Д.Дъбник.НЕТ.';
-  await sendMail(item.fields.Email, `Код за потвърждение: ${code}`,
-    `${intro}\n\nВашият код е: ${code}\n\nКодът е валиден 15 минути. Ако не сте поискали това, игнорирайте писмото.\n\nД.Дъбник.НЕТ\nhttps://report.ddabnik.net`);
+  await sendMail(item.fields.Email, codeEmail(code, purpose));
 }
 
 /** Checks a one-time code; on success clears it. */

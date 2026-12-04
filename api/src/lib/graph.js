@@ -201,10 +201,11 @@ export const createUser = (fields) => graph('POST', usersPath(), { json: { field
 export const updateUser = (id, fields) => graph('PATCH', `${usersPath()}/${encodeURIComponent(id)}/fields`, { json: fields });
 
 /** Sends a plain-text email from MAIL_FROM (needs the Exchange "Application Mail.Send" role for that mailbox). */
-export async function sendMail(to, subject, text) {
+/** Sends { subject, html } (or { subject, text }) from MAIL_FROM. */
+export async function sendMail(to, { subject, html, text }) {
   return graph('POST', `/users/${encodeURIComponent(env('MAIL_FROM'))}/sendMail`, {
     json: {
-      message: { subject, body: { contentType: 'Text', content: text }, toRecipients: [{ emailAddress: { address: to } }] },
+      message: { subject, body: html ? { contentType: 'HTML', content: html } : { contentType: 'Text', content: text }, toRecipients: [{ emailAddress: { address: to } }] },
       saveToSentItems: false,
     },
   });
