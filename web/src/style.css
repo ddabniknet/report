@@ -464,3 +464,4 @@ ol.how { margin: 0; padding-left: 20px; display: flex; flex-direction: column; g
 .fb-form label.check { flex-direction: row; align-items: flex-start; font-weight: 600; font-size: 14px; }
 .fb-form label.check input { width: 22px; height: 22px; flex: none; margin-top: 1px; }
 @media (max-width: 480px) { .stats.four { display: grid; grid-template-columns: 1fr 1fr; } }
+.staff-tag { margin-left: 6px; font-size: 11px; vertical-align: 2px; }

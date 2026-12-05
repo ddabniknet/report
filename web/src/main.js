@@ -714,7 +714,7 @@ async function renderRank() {
   const row = (r) => el('li', {}, el('a', { class: `rank-row${r.me ? ' me' : ''}`, href: `#/u/${r.userId}` },
     el('span', { class: 'pos' }, String(r.rank)),
     lvAvatar(r),
-    el('span', { class: 'grow' }, el('strong', {}, r.me ? `${r.name} (вие)` : r.name), el('br'),
+    el('span', { class: 'grow' }, el('strong', {}, r.me ? `${r.name} (вие)` : r.name), r.staff ? el('span', { class: 'st ok staff-tag' }, r.staff) : null, el('br'),
       el('small', { class: 'muted' }, [`${LEVEL_NAMES[r.level]}`, r.signals ? `${r.signals} сигн.` : null, r.resolved ? `${r.resolved} решени` : null, r.settlement && !rankPlace ? r.settlement : null].filter(Boolean).join(' · '))),
     el('b', { class: 'xp' }, `${r.points}`, el('small', {}, ' XP'))));
   const top = data?.top || [];
@@ -734,7 +734,7 @@ async function renderRank() {
       el('small', { class: 'muted' }, myLevel.next ? `${myLevel.points} XP · още ${myLevel.next.min - myLevel.points} до „${myLevel.next.name}“` : `${myLevel.points} XP · най-високото ниво!`))
       : !currentUser() ? el('a', { class: 'card my-rank cta', href: '#/login' }, el('strong', {}, 'Влезте и се включете в класацията'), el('small', { class: 'muted' }, 'Точки се печелят с всеки полезен сигнал.')) : null,
     podium.length ? el('div', { class: 'podium' }, [1, 0, 2].map((i) => podium[i] && el('a', { class: `pod p${i + 1}`, href: `#/u/${podium[i].userId}` },
-      lvAvatar(podium[i], ''), el('strong', {}, podium[i].name), el('small', { class: 'muted' }, LEVEL_NAMES[podium[i].level]),
+      lvAvatar(podium[i], ''), el('strong', {}, podium[i].name), podium[i].staff ? el('span', { class: 'st ok staff-tag' }, podium[i].staff) : null, el('small', { class: 'muted' }, LEVEL_NAMES[podium[i].level]),
       el('div', { class: 'block' }, el('b', {}, String(i + 1)), el('small', {}, `${podium[i].points} XP`))))) : null,
     el('section', { class: 'card' },
       top.length > 3 ? el('ol', { class: 'rank-list' }, top.slice(3).map(row)) : null,
@@ -776,7 +776,7 @@ async function renderUser(id) {
     el('header', { class: 'me-head pub' },
       el('div', { class: 'row2' },
         lvAvatar({ ...u, level: lv.level }, 'lg'),
-        el('div', { class: 'grow' }, el('h1', {}, u.name), el('small', {}, [u.rank ? `${u.rank}. място в общината` : null, `с нас от ${u.since}`].filter(Boolean).join(' · ')))),
+        el('div', { class: 'grow' }, el('h1', {}, u.name, u.staff ? el('span', { class: 'st ok staff-tag' }, u.staff) : null), el('small', {}, [u.rank ? `${u.rank}. място в общината` : null, `с нас от ${u.since}`].filter(Boolean).join(' · ')))),
       el('div', { class: 'level-box' },
         el('b', {}, `Ниво ${lv.level} · ${lv.name}`),
         el('div', { class: 'bar gold' }, el('i', { style: `width:${Math.max(3, levelProgress(lv))}%` })),
@@ -821,12 +821,13 @@ async function renderMe() {
   const lv = p?.level || { level: 1, name: LEVEL_NAMES[1], points: 0, next: { level: 2, name: LEVEL_NAMES[2], min: 100 } };
   const cur = LEVEL_MIN[lv.level];
   const pct = lv.next ? Math.round(((lv.points - cur) / (lv.next.min - cur)) * 100) : 100;
+  const staffRole = ['operator', 'admin'].includes(user.role);
   const via = { email: 'имейл', google: 'Google', facebook: 'Facebook', microsoft: 'Microsoft' }[user.provider] || '';
   const settings = el('form', { class: 'card settings' },
     el('h2', {}, 'Настройки'),
     el('label', { class: 'lbl', for: 'p-name' }, 'Име и фамилия'),
     el('input', { id: 'p-name', name: 'name', value: user.name || '', maxlength: '80', required: true, minlength: '2' }),
-    el('label', { class: 'switch' }, el('span', {}, el('strong', {}, 'Публично име'), el('small', {}, `В класацията и коментарите: „${p?.publicName ? p.shownAs : shortName(user.name)}“. Иначе – „Анонимен съсед“.`)),
+    el('label', { class: 'switch' }, el('span', {}, el('strong', {}, staffRole ? 'Публикувай профила ми' : 'Публично име'), el('small', {}, staffRole ? `Включено – участвате в класацията и имате публичен профил като „${shortName(user.name)}“ с етикет „Редакция“. Изключено – не се показвате там.` : `В класацията и коментарите: „${p?.publicName ? p.shownAs : shortName(user.name)}“. Иначе – „Анонимен съсед“.`)),
       el('input', { type: 'checkbox', name: 'publicName', checked: p?.publicName ? true : null })),
     el('label', { class: 'switch' }, el('span', {}, el('strong', {}, 'Известия по имейл'), el('small', {}, 'При промяна на статуса на ваш или следван сигнал.')),
       el('input', { type: 'checkbox', name: 'notify', checked: user.notify !== false ? true : null })),

@@ -78,6 +78,10 @@ function toComment(a) {
 
 /* ---------- Ranking (cached) ---------- */
 
+const STAFF_LABEL = { operator: 'Редакция', admin: 'Редакция' };
+/** Citizens always take part; operators and administrators only when they publish their profile. */
+const listed = (f) => roleOf(f) === 'citizen' || f.PublicName === true;
+
 const rankCache = new Map();
 const RANK_TTL = 5 * 60_000;
 
@@ -126,13 +130,13 @@ async function ranking(period) {
     totals = [...sums];
   }
   const rows = totals
-    .filter(([id, pts]) => pts > 0 && byId.has(id) && byId.get(id).Blocked !== true && roleOf(byId.get(id)) === 'citizen')
+    .filter(([id, pts]) => pts > 0 && byId.has(id) && byId.get(id).Blocked !== true && listed(byId.get(id)))
     .sort((a, b) => b[1] - a[1])
     .map(([id, pts], i) => {
       const f = byId.get(id);
       const s = stats.get(id) || {};
       return {
-        rank: i + 1, userId: id, name: publicNameOf(f), anonymous: f.PublicName !== true, level: levelOf(f.Points).level, points: pts,
+        rank: i + 1, userId: id, name: publicNameOf(f), anonymous: f.PublicName !== true, staff: STAFF_LABEL[roleOf(f)] || null, level: levelOf(f.Points).level, points: pts,
         signals: s.published || 0, resolved: s.resolved || 0, settlement: s.settlement || '',
         badges: String(f.Badges || '').split(',').filter(Boolean).length,
       };
@@ -241,7 +245,7 @@ export const communityRoutes = [
     if (!out) {
       const target = await getUser(id).catch(() => null);
       const f = target?.fields;
-      if (!f || f.Blocked === true || roleOf(f) !== 'citizen') throw new HttpError(404, 'Профилът не е намерен.');
+      if (!f || f.Blocked === true || !listed(f)) throw new HttpError(404, 'Профилът не е намерен.');
       const [signals, confirms, rows] = await Promise.all([
         listItems(`fields/ReporterId eq 'u${id}'`).then((x) => x.map((i) => ({ id: Number(i.id), ...i.fields }))),
         byUser(id, 'confirm').then((x) => x.length),
@@ -250,7 +254,7 @@ export const communityRoutes = [
       const anonymous = f.PublicName !== true;
       const created = new Date(f.Created);
       out = {
-        id, name: publicNameOf(f), anonymous,
+        id, name: publicNameOf(f), anonymous, staff: STAFF_LABEL[roleOf(f)] || null,
         level: levelOf(f.Points), levels: LEVELS,
         rank: rows.find((r) => r.userId === id)?.rank || null, ranked: rows.length,
         since: created.toLocaleDateString('bg-BG', { month: 'long', year: 'numeric', timeZone: 'Europe/Sofia' }),
