@@ -174,3 +174,16 @@ body[data-view="swipe"] .op-side { display: none; }
 .fb-rate { letter-spacing: 1px; color: #B8862B; margin-left: 4px; }
 .fb-text { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 .fb-actions { display: inline-flex; align-items: center; gap: 14px; }
+
+/* GDPR */
+.gd-head { display: flex; align-items: center; gap: 10px; width: 100%; background: none; border: 0; padding: 0; text-align: left; font: inherit; color: inherit; cursor: pointer; }
+.gd-st { font: 800 12px var(--sans); padding: 4px 10px; border-radius: 999px; background: #EEF2EF; white-space: nowrap; }
+.gd-st.bad { background: var(--bad-soft); color: var(--bad); }
+.gd-st.warn { background: #FCEBD3; color: #8A4B00; }
+.gd-st.ok { background: var(--green-soft); color: var(--green-d); }
+.gd-due { font: 700 12px var(--sans); color: var(--muted); white-space: nowrap; }
+.gd-due.late { color: var(--bad); }
+.gd-item.done { opacity: .7; }
+.gd-meta { display: flex; flex-wrap: wrap; gap: 12px; font-size: 13px; }
+.gd-pre { max-height: 320px; overflow: auto; background: var(--ground); border-radius: 12px; padding: 12px; font: 12px/1.5 Consolas, monospace; white-space: pre-wrap; }
+.gd-log { margin: 6px 0 0; padding-left: 18px; font-size: 13px; color: var(--muted); }

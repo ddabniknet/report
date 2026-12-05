@@ -41,7 +41,8 @@ export const fetchActivity = (id) => call(`/signals/${id}/activity`, { auth: opt
 export const toggleConfirm = (id) => call(`/signals/${id}/confirm`, { method: 'POST', auth: true });
 export const toggleFollow = (id) => call(`/signals/${id}/follow`, { method: 'POST', auth: true });
 export const addComment = (id, text) => call(`/signals/${id}/comments`, { method: 'POST', body: { text }, auth: true });
-export const fetchRanking = (period) => call(`/ranking?period=${period}`, { auth: optAuth() });
+export const fetchRanking = (period, settlement = '') => call(`/ranking?period=${period}${settlement ? `&settlement=${encodeURIComponent(settlement)}` : ''}`, { auth: optAuth() });
+export const fetchUser = (id) => call(`/users/${id}`, { auth: optAuth() });
 export const fetchProfile = () => call('/auth/profile', { auth: true });
 
 export const adminHideComment = (id, hidden) => call(`/admin/comments/${id}`, { method: 'PATCH', body: { hidden }, auth: true });
@@ -57,3 +58,9 @@ export const sendFeedback = (fb) => call('/feedback', { method: 'POST', body: fb
 export const adminFeedback = () => call('/admin/feedback', { auth: true });
 export const adminUpdateFeedback = (id, done) => call(`/admin/feedback/${id}`, { method: 'PATCH', body: { done }, auth: true });
 export const adminDeleteFeedback = (id) => call(`/admin/feedback/${id}`, { method: 'DELETE', auth: true });
+
+// Data-protection (GDPR) requests
+export const sendGdpr = (r) => call('/gdpr', { method: 'POST', body: r, auth: optAuth() });
+export const adminGdpr = () => call('/admin/gdpr', { auth: true });
+export const adminGdprReport = (id) => call(`/admin/gdpr/${id}/report`, { auth: true });
+export const adminGdprUpdate = (id, changes) => call(`/admin/gdpr/${id}`, { method: 'PATCH', body: changes, auth: true });

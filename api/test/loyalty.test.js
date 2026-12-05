@@ -4,12 +4,13 @@ import { badgesFor, levelOf, publicNameOf, shortName } from '../src/lib/loyalty.
 
 test('levels follow the thresholds', () => {
   assert.equal(levelOf(0).level, 1);
-  assert.equal(levelOf(99).level, 1);
-  assert.equal(levelOf(100).level, 2);
-  assert.equal(levelOf(465).name, 'Активист');
-  assert.equal(levelOf(465).next.min, 500);
-  assert.equal(levelOf(1500).level, 5);
-  assert.equal(levelOf(1500).next, null);
+  assert.equal(levelOf(49).level, 1);
+  assert.equal(levelOf(50).level, 2);
+  assert.equal(levelOf(300).name, 'Активист');
+  assert.equal(levelOf(300).next.min, 400);
+  assert.equal(levelOf(1500).level, 8);
+  assert.equal(levelOf(3200).level, 10);
+  assert.equal(levelOf(3200).next, null);
   assert.equal(levelOf(-30).points, 0);
 });
 

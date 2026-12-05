@@ -8,7 +8,7 @@ import {
   activityEnabled, createActivity, deleteActivity, findActivity, getActivity, getItem, getUser, listActivity,
   listItems, listUsers, updateActivity, updateFields, updateUser,
 } from './lib/graph.js';
-import { ANONYMOUS, award, badgesFor, BADGES, isBadge, LEVELS, levelOf, POINTS, publicNameOf, revoke } from './lib/loyalty.js';
+import { ANONYMOUS, award, badgesFor, BADGES, isBadge, LEVELS, levelOf, POINTS, publicNameOf, revoke, userItemId } from './lib/loyalty.js';
 import { rateLimit } from './lib/security.js';
 import { clearPublicCache } from './routes.js';
 
@@ -66,6 +66,8 @@ function toComment(a) {
   return {
     id: Number(a.id),
     name: a.fields.UserName || ANONYMOUS,
+    // Link to the author's profile only for signed comments (an anonymous one must stay unlinkable).
+    userId: !a.fields.UserName || [ANONYMOUS, 'Редакция'].includes(a.fields.UserName) ? null : Number(a.fields.UserId) || null,
     level: Number(a.fields.UserLevel || 1),
     badge: a.fields.Label || '',
     text: a.fields.Body || '',
@@ -79,17 +81,42 @@ function toComment(a) {
 const rankCache = new Map();
 const RANK_TTL = 5 * 60_000;
 
+const PERIODS = ['week', 'month', 'year', 'all'];
+function periodStart(period) {
+  const now = new Date();
+  if (period === 'week') { const d = new Date(now); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return d; }
+  return period === 'month' ? new Date(now.getFullYear(), now.getMonth(), 1) : new Date(now.getFullYear(), 0, 1);
+}
+/** Per citizen: public signals, resolved ones and the settlement they report from most. */
+async function signalStats() {
+  const hit = rankCache.get('signals');
+  if (hit && Date.now() - hit.at < RANK_TTL) return hit.rows;
+  const stats = new Map();
+  for (const i of await listItems()) {
+    const uid = userItemId(i.fields.ReporterId);
+    if (!uid) continue;
+    const s = stats.get(uid) || { signals: 0, published: 0, resolved: 0, places: {} };
+    s.signals++;
+    if (i.fields.IsPublic === true) s.published++;
+    if (i.fields.Status === 'Решен') s.resolved++;
+    if (i.fields.Settlement) s.places[i.fields.Settlement] = (s.places[i.fields.Settlement] || 0) + 1;
+    stats.set(uid, s);
+  }
+  for (const s of stats.values()) s.settlement = Object.entries(s.places).sort((a, b) => b[1] - a[1])[0]?.[0] || '';
+  rankCache.set('signals', { at: Date.now(), rows: stats });
+  return stats;
+}
+
 async function ranking(period) {
   const hit = rankCache.get(period);
   if (hit && Date.now() - hit.at < RANK_TTL) return hit.rows;
-  const users = await listUsers();
+  const [users, stats] = await Promise.all([listUsers(), signalStats()]);
   const byId = new Map(users.map((u) => [Number(u.id), u.fields]));
   let totals;
   if (period === 'all') {
     totals = users.map((u) => [Number(u.id), Number(u.fields.Points || 0)]);
   } else {
-    const now = new Date();
-    const start = period === 'month' ? new Date(now.getFullYear(), now.getMonth(), 1) : new Date(now.getFullYear(), 0, 1);
+    const start = periodStart(period);
     const sums = new Map();
     for (const a of await listActivity("fields/Kind eq 'points'", 20000)) {
       if (Date.parse(a.fields.Created) < start.getTime()) continue;
@@ -101,7 +128,15 @@ async function ranking(period) {
   const rows = totals
     .filter(([id, pts]) => pts > 0 && byId.has(id) && byId.get(id).Blocked !== true && roleOf(byId.get(id)) === 'citizen')
     .sort((a, b) => b[1] - a[1])
-    .map(([id, pts], i) => ({ rank: i + 1, userId: id, name: publicNameOf(byId.get(id)), level: levelOf(byId.get(id).Points).level, points: pts }));
+    .map(([id, pts], i) => {
+      const f = byId.get(id);
+      const s = stats.get(id) || {};
+      return {
+        rank: i + 1, userId: id, name: publicNameOf(f), anonymous: f.PublicName !== true, level: levelOf(f.Points).level, points: pts,
+        signals: s.published || 0, resolved: s.resolved || 0, settlement: s.settlement || '',
+        badges: String(f.Badges || '').split(',').filter(Boolean).length,
+      };
+    });
   rankCache.set(period, { at: Date.now(), rows });
   return rows;
 }
@@ -189,10 +224,51 @@ export const communityRoutes = [
 
   route('ranking', 'ranking', ['GET'], 'optional', async (request, user) => {
     needActivity();
-    const period = ['month', 'year', 'all'].includes(request.query.get('period')) ? request.query.get('period') : 'month';
-    const rows = await ranking(period);
+    const period = PERIODS.includes(request.query.get('period')) ? request.query.get('period') : 'month';
+    const all = await ranking(period);
+    const place = request.query.get('settlement') || '';
+    const rows = place ? all.filter((r) => r.settlement === place).map((r, i) => ({ ...r, rank: i + 1 })) : all;
+    const mark = (r) => ({ ...r, me: Boolean(user && r.userId === Number(user.itemId)) });
     const me = user ? rows.find((r) => r.userId === Number(user.itemId)) || null : null;
-    return json(200, { period, top: rows.slice(0, 20).map(({ userId, ...r }) => ({ ...r, me: Boolean(user && userId === Number(user.itemId)) })), me, levels: LEVELS });
+    return json(200, { period, settlement: place, total: rows.length, top: rows.slice(0, 50).map(mark), me: me && mark(me), levels: LEVELS });
+  }),
+
+  route('publicProfile', 'users/{id:int}', ['GET'], 'optional', async (request, user) => {
+    needActivity();
+    const id = Number(request.params.id);
+    const hit = rankCache.get(`u${id}`);
+    let out = hit && Date.now() - hit.at < RANK_TTL ? hit.rows : null;
+    if (!out) {
+      const target = await getUser(id).catch(() => null);
+      const f = target?.fields;
+      if (!f || f.Blocked === true || roleOf(f) !== 'citizen') throw new HttpError(404, 'Профилът не е намерен.');
+      const [signals, confirms, rows] = await Promise.all([
+        listItems(`fields/ReporterId eq 'u${id}'`).then((x) => x.map((i) => ({ id: Number(i.id), ...i.fields }))),
+        byUser(id, 'confirm').then((x) => x.length),
+        ranking('all'),
+      ]);
+      const anonymous = f.PublicName !== true;
+      const created = new Date(f.Created);
+      out = {
+        id, name: publicNameOf(f), anonymous,
+        level: levelOf(f.Points), levels: LEVELS,
+        rank: rows.find((r) => r.userId === id)?.rank || null, ranked: rows.length,
+        since: created.toLocaleDateString('bg-BG', { month: 'long', year: 'numeric', timeZone: 'Europe/Sofia' }),
+        badges: badgesFor(f, signals, confirms).map(({ id: b, name, desc, earned }) => ({ id: b, name, desc, earned })),
+        stats: {
+          signals: signals.filter((s) => s.IsPublic === true).length,
+          resolved: signals.filter((s) => s.IsPublic === true && s.Status === 'Решен').length,
+          confirmations: confirms,
+          settlements: new Set(signals.map((s) => s.Settlement).filter(Boolean)).size,
+        },
+        // Only signals the citizen chose to sign with their name, and only when the profile is public.
+        signals: anonymous ? [] : signals.filter((s) => s.IsPublic === true && s.ShowReporter === true)
+          .sort((a, b) => b.id - a.id).slice(0, 20)
+          .map((s) => ({ id: s.id, title: s.Title, category: s.Category, settlement: s.Settlement, status: s.Status, created: s.Created })),
+      };
+      rankCache.set(`u${id}`, { at: Date.now(), rows: out });
+    }
+    return json(200, { ...out, me: Boolean(user && Number(user.itemId) === id) });
   }),
 
   route('profile', 'auth/profile', ['GET'], 'citizen', async (request, user) => {
@@ -205,6 +281,7 @@ export const communityRoutes = [
         .map((a) => ({ points: Number(a.fields.Points || 0), reason: a.fields.Body || '', at: a.fields.Created }))
       : [];
     return json(200, {
+      id: Number(user.itemId),
       level: levelOf(f.Points),
       levels: LEVELS,
       rules: POINTS,

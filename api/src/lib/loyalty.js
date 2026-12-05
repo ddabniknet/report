@@ -1,4 +1,4 @@
-// Loyalty: points (XP) for useful actions, 5 levels and badges.
+// Loyalty: points (XP) for useful actions, 10 levels and badges.
 // Every award is an item in "Активност" with a unique key, so the same event never pays twice;
 // the running total is kept in "Потребители" → Точки.
 import { randomUUID } from 'node:crypto';
@@ -7,11 +7,17 @@ import { catalog } from './validate.js';
 
 export const LEVELS = [
   { level: 1, name: 'Наблюдател', min: 0 },
-  { level: 2, name: 'Съсед', min: 100 },
-  { level: 3, name: 'Активист', min: 250, perk: '' },
-  { level: 4, name: 'Пазител', min: 500, perk: 'Сигналите ви се преглеждат с предимство.' },
-  { level: 5, name: 'Посланик', min: 1000, perk: 'Покана за среща с редакцията.' },
+  { level: 2, name: 'Съсед', min: 50 },
+  { level: 3, name: 'Помощник', min: 120 },
+  { level: 4, name: 'Активист', min: 250 },
+  { level: 5, name: 'Доброволец', min: 400 },
+  { level: 6, name: 'Пазител', min: 600, perk: 'Сигналите ви се преглеждат с предимство.' },
+  { level: 7, name: 'Застъпник', min: 900 },
+  { level: 8, name: 'Посланик', min: 1300, perk: 'Покана за среща с редакцията.' },
+  { level: 9, name: 'Шампион', min: 2000 },
+  { level: 10, name: 'Легенда', min: 3000, perk: 'Благодарствено интервю в Д.Дъбник.НЕТ.' },
 ];
+export const AMBASSADOR_LEVEL = 8;
 
 export const POINTS = { create: 10, photo: 5, publish: 20, resolve: 50, confirm: 2, reject: -20 };
 
@@ -30,7 +36,7 @@ export const BADGES = [
   { id: 'villages', name: 'Всички села', desc: `Сигнали от всички ${catalog.settlements.length} населени места.` },
   { id: 'confirm50', name: '50 потвърждения', desc: '„И аз го виждам“ на 50 чужди сигнала.' },
   { id: 'year', name: 'Година с нас', desc: 'Профил на повече от година.' },
-  { id: 'ambassador', name: 'Посланик', desc: 'Достигнахте ниво 5.' },
+  { id: 'ambassador', name: 'Посланик', desc: 'Достигнахте ниво 8 „Посланик“.' },
   { id: 'helper', name: 'Помощник', desc: 'Награда от редакцията.', manual: true },
   { id: 'hero', name: 'Герой на общината', desc: 'Награда от редакцията.', manual: true },
 ];
@@ -47,7 +53,7 @@ export function badgesFor(userFields, signals, confirmationsGiven) {
   if (new Set(signals.map((s) => s.Settlement)).size >= catalog.settlements.length) earned.add('villages');
   if (confirmationsGiven >= 50) earned.add('confirm50');
   if (Date.now() - Date.parse(userFields.Created) > 365 * 864e5) earned.add('year');
-  if (levelOf(userFields.Points).level >= 5) earned.add('ambassador');
+  if (levelOf(userFields.Points).level >= AMBASSADOR_LEVEL) earned.add('ambassador');
   return BADGES.map((b) => ({ ...b, earned: earned.has(b.id) }));
 }
 

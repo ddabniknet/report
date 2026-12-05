@@ -6,7 +6,7 @@ import './style.css';
 import './operator.css';
 import {
   adminDeleteSignal, adminHideComment, adminPhoto, adminSaveTemplate, adminDeleteTemplate, adminSignals, adminTemplates,
-  adminUpdateSignal, adminUpdateUser, adminFeedback, adminUpdateFeedback, adminDeleteFeedback, adminUserBadge, adminUserHistory, adminUserPoints, adminUsers, fetchActivity,
+  adminUpdateSignal, adminUpdateUser, adminFeedback, adminUpdateFeedback, adminDeleteFeedback, adminGdpr, adminGdprReport, adminGdprUpdate, adminUserBadge, adminUserHistory, adminUserPoints, adminUsers, fetchActivity,
 } from './api.js';
 import { currentUser, initAuth, logout } from './auth.js';
 import { catalog } from './config.js';
@@ -32,7 +32,7 @@ const FILTERS = [
 ];
 
 const st = {
-  me: null, signals: [], users: [], templates: [], feedback: [], fbFilter: 'open', view: 'signals', section: 'review', filter: 'all',
+  me: null, signals: [], users: [], templates: [], feedback: [], fbFilter: 'open', gdpr: null, gdprOpen: null, view: 'signals', section: 'review', filter: 'all',
   selected: new Set(), openId: null, openUser: null, swipeQueue: [], swipeIdx: 0,
 };
 const isAdmin = () => st.me?.role === 'admin';
@@ -63,6 +63,7 @@ function renderNav() {
     isAdmin() ? item('users', 'Потребители', 'users') : null,
     item('stats', 'Статистика', 'chart'),
     item('templates', 'Шаблони за отговор', 'chat'),
+    isAdmin() ? item('gdpr', 'Заявки по GDPR', 'shield', { count: st.gdpr ? st.gdpr.requests.filter((r) => !r.closed).length || null : null, hot: true }) : null,
     item('feedback', 'Обратна връзка', 'star', { count: st.feedback.filter((f) => !f.done).length || null, hot: true }),
   );
   const u = st.me;
@@ -80,6 +81,7 @@ function show(view) {
   if (view === 'stats') renderStats();
   if (view === 'templates') renderTemplates();
   if (view === 'feedback') renderFeedback();
+  if (view === 'gdpr') renderGdpr();
   if (view === 'swipe') startSwipe();
 }
 
@@ -123,7 +125,7 @@ function rowFor(s) {
   cb,
   el('span', { class: 'cell-main' }, el('strong', {}, s.title), ' ',
     s.urgent ? el('span', { class: 'st urgent' }, 'Спешно') : null, d ? el('span', { class: 'st dupe' }, `Възможен дубъл на № ${d.id}`) : null,
-    el('br'), el('small', { class: 'muted' }, `№ ${s.id} · ${s.category} · ${s.photos ? `${s.photos} снимки` : 'без снимка'}`), ' ',
+    el('br'), el('small', { class: 'muted' }, `№ ${s.id} · ${s.category}${s.subcategory ? ` › ${s.subcategory}` : ''} · ${s.photos ? `${s.photos} снимки` : 'без снимка'}`), ' ',
     st.section !== 'review' ? statusBadge(s.status) : null),
   el('span', { class: 'cell-place' }, s.settlement, el('br'), el('small', { class: s.locationSource === 'GPS' ? 'ok' : 'muted' }, s.locationSource === 'GPS' ? `GPS ±${s.accuracy ?? '?'} м` : 'от картата')),
   el('span', { class: 'cell-who' }, s.reporter || 'Анонимен', ' ', info ? el('span', { class: 'lv' }, String(info.level)) : null),
@@ -214,6 +216,7 @@ async function openSignal(id) {
     title: el('input', { value: s.title, maxlength: '120', id: 'd-title' }),
     description: el('textarea', { rows: '4', maxlength: '3000', id: 'd-desc' }, s.description),
     category: el('select', { id: 'd-cat' }, catalog.categories.map((c) => el('option', { value: c.name, selected: c.name === s.category ? true : null }, c.name))),
+    subcategory: el('select', { id: 'd-sub' }),
     settlement: el('select', { id: 'd-set' }, catalog.settlements.map((v) => el('option', { value: v, selected: v === s.settlement ? true : null }, v))),
     address: el('input', { value: s.address || '', maxlength: '200', id: 'd-addr' }),
     response: el('textarea', { rows: '3', maxlength: '4000', id: 'd-resp' }, s.response || ''),
@@ -223,6 +226,13 @@ async function openSignal(id) {
     urgent: el('input', { type: 'checkbox', checked: s.urgent ? true : null }),
     notify: el('input', { type: 'checkbox', checked: true }),
   };
+  const fillSubs = (keep) => {
+    const subs = catalog.categories.find((c) => c.name === f.category.value)?.subs || [];
+    fill(f.subcategory, el('option', { value: '' }, subs.length ? '— без подкатегория —' : '— няма —'),
+      subs.map((x) => el('option', { value: x.name, selected: x.name === keep ? true : null }, x.urgent ? `${x.name} (спешно)` : x.name)));
+  };
+  fillSubs(s.subcategory);
+  f.category.addEventListener('change', () => fillSubs(''));
   let status = s.status;
   const pills = el('div', { class: 'pills' }, catalog.statuses.map((x) => el('button', {
     type: 'button', class: 'pill', 'aria-pressed': String(x.name === status),
@@ -239,6 +249,7 @@ async function openSignal(id) {
     const put = (k, v, old) => { if (v !== old) c[k] = v; };
     put('title', f.title.value, s.title); put('description', f.description.value, s.description);
     put('category', f.category.value, s.category); put('settlement', f.settlement.value, s.settlement);
+    if (f.subcategory.value !== (s.subcategory || '') || c.category) { c.subcategory = f.subcategory.value; c.category = f.category.value; }
     put('address', f.address.value, s.address || ''); put('response', f.response.value, s.response || '');
     put('notes', f.notes.value, s.notes || ''); put('status', status, s.status);
     put('isPublic', f.isPublic.checked, s.isPublic); put('showName', f.showName.checked, s.showName); put('urgent', f.urgent.checked, s.urgent);
@@ -276,7 +287,8 @@ async function openSignal(id) {
       el('button', { type: 'button', class: 'btn dark sm', onclick: () => save(mergeChanges(s, d.id), `№ ${id} е обединен с № ${d.id}.`) }, 'Обедини')) : null,
     field('Заглавие', f.title),
     field('Описание', f.description),
-    el('div', { class: 'grid2' }, field('Категория', f.category), field('Населено място', f.settlement)),
+    el('div', { class: 'grid2' }, field('Категория', f.category), field('Подкатегория', f.subcategory)),
+    field('Населено място', f.settlement),
     field('Адрес / ориентир', f.address),
     el('div', { class: 'fld' }, el('span', {}, 'Статус'), pills),
     el('div', { class: 'fld' }, el('span', { class: 'row2' }, 'Публичен отговор', tplSelect), f.response),
@@ -386,7 +398,7 @@ function renderSwipe() {
     el('div', { class: 'sc-tags' }, s.urgent ? el('span', { class: 'st urgent' }, 'Спешно') : null, d ? el('span', { class: 'st dupe' }, `Дубъл на № ${d.id}?`) : null,
       s.photos ? el('span', { class: 'st soft' }, `${s.photos} снимки`) : null),
     el('div', { class: 'sc-body' },
-      el('small', { class: 'muted' }, `№ ${s.id} · ${s.category} · ${ago(s.created)}`),
+      el('small', { class: 'muted' }, `№ ${s.id} · ${s.category}${s.subcategory ? ` › ${s.subcategory}` : ''} · ${ago(s.created)}`),
       el('h2', {}, s.title),
       el('p', {}, s.description),
       el('div', { class: 'meta' },
@@ -587,7 +599,7 @@ $('#stats-period').addEventListener('change', renderStats);
 $('#btn-csv').addEventListener('click', () => {
   const days = Number($('#stats-period').value);
   const rows = st.signals.filter((s) => inPeriod(s.created, days));
-  const cols = [['№', 'id'], ['Дата', 'created'], ['Заглавие', 'title'], ['Категория', 'category'], ['Населено място', 'settlement'], ['Адрес', 'address'],
+  const cols = [['№', 'id'], ['Дата', 'created'], ['Заглавие', 'title'], ['Категория', 'category'], ['Подкатегория', 'subcategory'], ['Населено място', 'settlement'], ['Адрес', 'address'],
     ['Статус', 'status'], ['Публикуван', 'isPublic'], ['Потвърждения', 'confirmations'], ['Коментари', 'comments'], ['Подател', 'reporter'], ['Имейл', 'reporterEmail'],
     ['Ширина', 'lat'], ['Дължина', 'lng'], ['Публичен отговор', 'response']];
   const esc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
@@ -652,6 +664,74 @@ function renderFeedback() {
   }) : el('p', { class: 'muted empty' }, 'Няма записи.'));
 }
 
+/* ---------- GDPR requests (administrators) ---------- */
+
+async function loadGdpr() {
+  try { st.gdpr = await adminGdpr(); } catch { st.gdpr = null; }
+}
+const daysLeft = (iso) => Math.ceil((Date.parse(iso) - Date.now()) / 864e5);
+const download = (name, text, type) => {
+  const a = el('a', { href: URL.createObjectURL(new Blob([text], { type })), download: name });
+  document.body.append(a); a.click(); a.remove();
+};
+
+function renderGdpr() {
+  const g = st.gdpr;
+  if (!g) return fill($('#gdpr-list'), el('p', { class: 'muted empty' }, 'Заявките не можаха да се заредят.'));
+  const STATUS_CLS = { new: 'bad', progress: 'warn', done: 'ok', rejected: '' };
+  const open = g.requests.filter((r) => !r.closed);
+  $('#gdpr-sub').textContent = `${open.length} отворени · ${g.requests.length} общо`;
+  fill($('#gdpr-list'), g.requests.length ? g.requests.map((r) => {
+    const left = daysLeft(r.due);
+    const expanded = st.gdprOpen === r.id;
+    const head = el('button', { type: 'button', class: 'gd-head', 'aria-expanded': String(expanded), onclick: () => { st.gdprOpen = expanded ? null : r.id; renderGdpr(); } },
+      el('span', { class: 'grow' }, el('strong', {}, `№ ${r.id} · ${r.typeLabel}`), el('br'),
+        el('small', { class: 'muted' }, `${r.name} · ${r.email} · ${fmtDateTime(r.created)}`)),
+      el('span', { class: `gd-st ${STATUS_CLS[r.status] || ''}` }, g.statuses[r.status] || r.status),
+      !r.closed ? el('span', { class: `gd-due${left <= 5 ? ' late' : ''}` }, left >= 0 ? `${left} дни` : `просрочена ${-left} дни`) : null);
+    if (!expanded) return el('article', { class: `card gd-item${r.closed ? ' done' : ''}` }, head);
+
+    const status = el('select', {}, Object.entries(g.statuses).map(([k, v]) => el('option', { value: k, selected: k === r.status ? true : null }, v)));
+    const response = el('textarea', { rows: '5', maxlength: '5000', placeholder: 'Отговор до лицето (ще бъде изпратен на имейла му)' }, r.response || '');
+    const attach = el('input', { type: 'checkbox', checked: ['access', 'portability'].includes(r.type) ? true : null });
+    const reportBox = el('div', { class: 'gd-report' });
+    const act = async (changes, msg) => {
+      try { await adminGdprUpdate(r.id, changes); await loadGdpr(); renderGdpr(); renderNav(); toast(msg, 'success'); } catch (e) { toast(e.message, 'error'); }
+    };
+    return el('article', { class: `card gd-item open${r.closed ? ' done' : ''}` }, head,
+      el('div', { class: 'gd-meta' },
+        el('span', {}, r.verified ? '✔ Подадена от профила (самоличността е потвърдена с вход)' : '⚠ Подадена без вход – справка се изпраща само на имейла на профила'),
+        r.userId ? el('span', { class: 'muted' }, `Профил № ${r.userId}`) : null),
+      r.details ? el('p', { class: 'fb-text' }, r.details) : el('p', { class: 'muted' }, 'Без подробности.'),
+      el('div', { class: 'row2' },
+        el('button', { type: 'button', class: 'btn ghost sm', onclick: async (e) => {
+          e.currentTarget.disabled = true;
+          try {
+            const { report, text } = await adminGdprReport(r.id);
+            fill(reportBox,
+              el('div', { class: 'row2' }, el('strong', {}, report.account ? `Профил № ${report.account.id}: ${report.signals.length} сигнала, ${report.comments.length} коментара` : 'Няма профил с този имейл'),
+                el('span', {},
+                  el('button', { type: 'button', class: 'link', onclick: () => download(`gdpr-${r.id}.txt`, text, 'text/plain;charset=utf-8') }, 'Изтегли .txt'), ' · ',
+                  el('button', { type: 'button', class: 'link', onclick: () => download(`gdpr-${r.id}.json`, JSON.stringify(report, null, 2), 'application/json') }, 'Изтегли .json'))),
+              el('pre', { class: 'gd-pre' }, text));
+          } catch (ex) { toast(ex.message, 'error'); } finally { e.currentTarget.disabled = false; }
+        } }, icon('download', { size: 16 }), ' Справка: какви данни имаме'),
+        r.type === 'erase' && r.userId ? el('small', { class: 'muted' }, 'Изтриване: „Потребители“ → профилът → „Изтрий“.') : null),
+      reportBox,
+      el('label', { class: 'fld' }, el('span', {}, 'Статус'), status),
+      el('label', { class: 'fld' }, el('span', {}, 'Отговор'), response),
+      el('label', { class: 'check' }, attach, el('span', {}, 'Приложи справката с данните (само ако имейлът съвпада с профила)')),
+      el('div', { class: 'row2' },
+        el('button', { type: 'button', class: 'btn ghost', onclick: () => act({ status: status.value, response: response.value }, 'Запазено.') }, 'Запази'),
+        el('button', { type: 'button', class: 'btn primary', onclick: () => {
+          if (!confirm(`Да се изпрати ли отговорът на ${r.email}?`)) return;
+          act({ status: status.value, response: response.value, send: true, attachReport: attach.checked }, 'Отговорът е изпратен.');
+        } }, icon('send', { size: 16 }), ' Изпрати отговора')),
+      r.log.length ? el('details', {}, el('summary', {}, `История (${r.log.length})`),
+        el('ul', { class: 'gd-log' }, r.log.map((l) => el('li', {}, `${fmtDateTime(l.at)} · ${g.statuses[l.s] || l.s} · ${l.by}${l.note ? ` – ${l.note}` : ''}`)))) : null);
+  }) : el('p', { class: 'muted empty' }, 'Няма заявки.'));
+}
+
 /* ---------- Start ---------- */
 
 async function loadSignals() {
@@ -672,7 +752,7 @@ async function loadSignals() {
   if (!['operator', 'admin'].includes(user.role)) return gate(`Профилът ${user.email || user.name} няма права на оператор. Администратор трябва да ви даде роля „Оператор“.`);
   st.me = { ...user, itemId: null };
   try {
-    await Promise.all([loadSignals(), loadTemplates(), loadFeedback()]);
+    await Promise.all([loadSignals(), loadTemplates(), loadFeedback(), isAdmin() ? loadGdpr() : null]);
   } catch (e) {
     return gate(e.message);
   }

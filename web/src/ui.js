@@ -74,6 +74,12 @@ const P = {
   transport: 'M5 17V6a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v11zM5 12h14M8 20v-3M16 20v-3M8 15h.01M16 15h.01',
   buildings: 'M4 21V8l8-5 8 5v13M9 21v-6h6v6M12 3v3',
   other: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 8v5M12 16h.01',
+  electricity: 'M13 2 4 14h7l-1 8 9-12h-7z',
+  playgrounds: 'M4 21 8 4h8l4 17M6.5 12h11M10 4v10M14 4v10M9 14h6v3H9z',
+  winter: 'M12 2v20M4.9 7l14.2 10M4.9 17 19.1 7M9 4l3 2 3-2M9 20l3-2 3 2',
+  cemeteries: 'M12 3v18M7 8h10M5 21h14',
+  shield: 'M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6zM9 12l2 2 4-4',
+  medal: 'M12 22a6 6 0 1 0 0-12 6 6 0 0 0 0 12zM8 10 5 2h5l2 5 2-5h5l-3 8',
 };
 const NS = 'http://www.w3.org/2000/svg';
 
@@ -114,7 +120,7 @@ export const statusBadge = (name) => {
   return el('span', { class: 'st', style: `background:${bg};color:${fg}` }, name === 'Изпратен към институция' ? 'Към институция' : name);
 };
 
-export const LEVEL_NAMES = ['', 'Наблюдател', 'Съсед', 'Активист', 'Пазител', 'Посланик'];
+export const LEVEL_NAMES = ['', 'Наблюдател', 'Съсед', 'Помощник', 'Активист', 'Доброволец', 'Пазител', 'Застъпник', 'Посланик', 'Шампион', 'Легенда'];
 export const levelChip = (level) => (level ? el('span', { class: 'lv', title: LEVEL_NAMES[level] }, `Ниво ${level}`) : null);
 
 export const initials = (name) => String(name || '?').trim().split(/\s+/).map((w) => w[0]).slice(0, 2).join('').toUpperCase() || '?';

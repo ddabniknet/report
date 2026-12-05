@@ -70,6 +70,12 @@ function editFields(b) {
   const f = {};
   if (b.status !== undefined) { if (!statusNames.has(b.status)) throw new ValidationError('Невалиден статус.'); f.Status = b.status; }
   if (b.category !== undefined) { if (!categoryNames.has(b.category)) throw new ValidationError('Невалидна категория.'); f.Category = b.category; }
+  if (b.subcategory !== undefined) {
+    // Sent together with the category, so it is checked against that category.
+    const cat = catalog.categories.find((c) => c.name === b.category);
+    if (b.subcategory && !cat?.subs?.some((s) => s.name === b.subcategory)) throw new ValidationError('Невалидна подкатегория.');
+    f.Subcategory = b.subcategory || '';
+  }
   if (b.settlement !== undefined) { if (!settlements.has(b.settlement)) throw new ValidationError('Невалидно населено място.'); f.Settlement = b.settlement; }
   if (b.isPublic !== undefined) f.IsPublic = b.isPublic === true;
   if (b.showName !== undefined) f.ShowReporter = b.showName === true;

@@ -6,6 +6,9 @@ export const catalog = catalogData;
 const boundary = boundaryData.features[0].geometry;
 
 const categoryNames = new Set(catalog.categories.map((c) => c.name));
+const categoryByName = new Map(catalog.categories.map((c) => [c.name, c]));
+/** The subcategory entry ({ name, urgent }) of a category, or null. */
+export const subcategoryOf = (category, sub) => categoryByName.get(category)?.subs?.find((s) => s.name === sub) || null;
 const settlements = new Set(catalog.settlements);
 
 export { ValidationError } from './errors.js';
@@ -41,6 +44,7 @@ export function parseNewSignal(body) {
   const title = clean(body.title, limits.maxTitle);
   const description = clean(body.description, limits.maxDescription);
   const category = clean(body.category, 100);
+  const subcategory = clean(body.subcategory, 120);
   const settlement = clean(body.settlement, 100);
   const address = clean(body.address, 200);
   const lat = Number(body.lat);
@@ -49,6 +53,8 @@ export function parseNewSignal(body) {
   if (title.length < 5) throw new ValidationError('Заглавието трябва да е поне 5 знака.');
   if (description.length < 10) throw new ValidationError('Опишете проблема с поне 10 знака.');
   if (!categoryNames.has(category)) throw new ValidationError('Изберете категория.');
+  const sub = subcategory ? subcategoryOf(category, subcategory) : null;
+  if (subcategory && !sub) throw new ValidationError('Невалидна подкатегория.');
   if (!settlements.has(settlement)) throw new ValidationError('Изберете населено място.');
   if (!Number.isFinite(lat) || !Number.isFinite(lng)) throw new ValidationError('Отбележете мястото на картата.');
   if (!insideMunicipality(lat, lng)) throw new ValidationError('Мястото е извън Община Долни Дъбник.');
@@ -73,6 +79,8 @@ export function parseNewSignal(body) {
       Title: title,
       Description: description,
       Category: category,
+      ...(sub ? { Subcategory: sub.name } : {}),
+      ...(sub?.urgent ? { Urgent: true } : {}),
       Settlement: settlement,
       Address: address,
       Latitude: Math.round(lat * 1e6) / 1e6,

@@ -73,5 +73,6 @@ export function siteFooter() {
       `Администратор на лични данни: ${c.name}, ЕИК ${c.eik} · `,
       el('a', { href: '/poveritelnost.html' }, 'Поверителност'), ' · ',
       el('a', { href: '/pravila.html' }, 'Правила'), ' · ',
+      el('a', { href: '/#/gdpr' }, 'Вашите данни'), ' · ',
       el('a', { href: '/#/feedback' }, 'Грешка или идея?')));
 }

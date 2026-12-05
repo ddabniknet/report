@@ -23,6 +23,12 @@
         "indexed": true
       },
       {
+        "name": "Subcategory",
+        "displayName": "Подкатегория",
+        "type": "text",
+        "indexed": true
+      },
+      {
         "name": "Settlement",
         "displayName": "Населено място",
         "type": "choice",
@@ -288,7 +294,8 @@
           "follow",
           "points",
           "template",
-          "feedback"
+          "feedback",
+          "gdpr"
         ],
         "indexed": true
       },

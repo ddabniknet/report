@@ -5,12 +5,13 @@ import { authRoutes } from './routes-auth.js';
 import { adminRoutes } from './routes-admin.js';
 import { communityRoutes } from './routes-community.js';
 import { feedbackRoutes } from './routes-feedback.js';
+import { gdprRoutes } from './routes-gdpr.js';
 import { award, levelOf, POINTS, shortName, userItemId } from './lib/loyalty.js';
 import { signalReceived } from './lib/notify.js';
 import { createItem, downloadPhoto, getItem, listItems, listUsers, updateFields, uploadPhoto } from './lib/graph.js';
 import { catalog, parseNewSignal, ValidationError } from './lib/validate.js';
 
-export const routes = [...authRoutes, ...adminRoutes, ...communityRoutes, ...feedbackRoutes];
+export const routes = [...authRoutes, ...adminRoutes, ...communityRoutes, ...feedbackRoutes, ...gdprRoutes];
 
 const json = (status, body, extra = {}) => ({ status, jsonBody: body, headers: extra });
 
@@ -39,6 +40,7 @@ export function toPublic(item, users) {
     title: f.Title,
     description: f.Description,
     category: f.Category,
+    subcategory: f.Subcategory || '',
     settlement: f.Settlement,
     address: f.Address || '',
     lat: f.Latitude,
@@ -48,6 +50,7 @@ export function toPublic(item, users) {
     photos: Number(f.PhotoCount || 0),
     reporter: f.ShowReporter === true && f.ReporterName ? shortName(f.ReporterName) : '',
     reporterLevel: f.ShowReporter === true && reporter ? levelOf(reporter.Points).level : null,
+    reporterId: f.ShowReporter === true && reporter?.PublicName === true ? userItemId(f.ReporterId) : null,
     confirmations: Number(f.Confirmations || 0),
     comments: Number(f.CommentCount || 0),
     urgent: f.Urgent === true,

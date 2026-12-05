@@ -105,6 +105,12 @@
         <section class="card">
           <h2 class="step"><span>2</span>Какво се случва?</h2>
           <div class="cat-grid" id="cat-grid" role="radiogroup" aria-label="Категория"></div>
+          <div class="sub-box" id="sub-box" hidden>
+            <p class="lbl" id="sub-title">Какво точно? <span class="muted">(по желание)</span></p>
+            <div class="sub-pick" id="sub-pick" role="group" aria-labelledby="sub-title"></div>
+            <p class="sub-urgent" id="sub-urgent" hidden>Отбелязваме сигнала като <b>спешен</b> – редакцията ще го види първо. При непосредствена опасност звънете на <b>112</b>.</p>
+            <p class="muted small" id="sub-owner"></p>
+          </div>
         </section>
 
         <section class="card">
@@ -144,12 +150,17 @@
     <section class="view page narrow" id="v-rank" data-view="rank" hidden>
       <header class="page-head"><h1>Класация</h1></header>
       <div class="seg" role="group" aria-label="Период" id="rank-period">
-        <button type="button" data-p="month" aria-pressed="true">Този месец</button>
-        <button type="button" data-p="year" aria-pressed="false">Тази година</button>
+        <button type="button" data-p="week" aria-pressed="false">Седмица</button>
+        <button type="button" data-p="month" aria-pressed="true">Месец</button>
+        <button type="button" data-p="year" aria-pressed="false">Година</button>
         <button type="button" data-p="all" aria-pressed="false">Всички</button>
       </div>
+      <div class="chips" id="rank-place" role="group" aria-label="Населено място"></div>
       <div id="rank-body"></div>
     </section>
+
+    <!-- 5b. Public profile of a citizen -->
+    <section class="view page narrow" id="v-user" data-view="user" hidden></section>
 
     <!-- 6. Profile -->
     <section class="view page narrow" id="v-me" data-view="me" hidden></section>
@@ -216,6 +227,44 @@
         <p class="muted" id="fb-done-text">Получихме съобщението ви. Редакцията го чете и ще го вземе предвид.</p>
         <div class="row2"><a class="btn ghost" href="#/">Към картата</a><button type="button" class="btn primary" id="fb-again">Още едно</button></div>
       </div>
+    </section>
+
+    <!-- 9. Data-protection (GDPR) requests -->
+    <section class="view page narrow" id="v-gdpr" data-view="gdpr" hidden>
+      <header class="page-head"><a class="round" href="#/" data-back aria-label="Назад"></a><h1>Вашите лични данни</h1></header>
+      <p class="muted">По Общия регламент за защита на данните (GDPR) имате право да научите какви данни обработваме за вас, да ги поправите, изтриете или да получите копие. Отговаряме до 30 дни – на имейла, който посочите.</p>
+      <form id="form-gdpr" class="card fb-form" novalidate>
+        <label>Какво искате?
+          <select name="type" id="g-type" required></select></label>
+        <p class="muted small" id="g-type-hint"></p>
+        <label id="g-name-wrap">Име и фамилия
+          <input name="name" autocomplete="name" maxlength="120"></label>
+        <label id="g-email-wrap"><span>Имейл <span class="muted">(на него ще получите отговора)</span></span>
+          <input name="email" type="email" autocomplete="email" inputmode="email" maxlength="200"></label>
+        <p class="info" id="g-account" hidden></p>
+        <label><span>Подробности <span class="muted" id="g-details-opt">(по желание)</span></span>
+          <textarea name="details" rows="4" maxlength="3000" placeholder="напр. кои данни да поправим, кой сигнал, с какъв имейл сте се регистрирали…"></textarea></label>
+        <label class="check"><input type="checkbox" name="confirm">
+          <span>Потвърждавам, че заявката е за мои лични данни. Справка с данните изпращаме само на имейла на профила.</span></label>
+        <input name="website" class="hp" tabindex="-1" autocomplete="off" aria-hidden="true">
+        <p class="error" id="g-error" role="alert"></p>
+        <button type="submit" class="btn primary big" id="g-submit">Изпрати заявката</button>
+      </form>
+      <div class="card fb-done" id="g-done" hidden>
+        <span class="fb-done-ic" data-icon="shield"></span>
+        <h2>Заявката е приета</h2>
+        <p class="muted" id="g-done-text"></p>
+        <div class="row2"><a class="btn ghost" href="/poveritelnost.html">Политика за поверителност</a><a class="btn primary" href="#/">Към картата</a></div>
+      </div>
+      <section class="card">
+        <h2>Как работи</h2>
+        <ol class="how">
+          <li>Изпращате заявката. Получавате имейл с номер.</li>
+          <li>Администраторът на личните данни я разглежда и подготвя справка – какви данни имаме, за какво ги ползваме, на какво основание и колко време ги пазим.</li>
+          <li>До 30 дни получавате отговор на имейла си, а при искане за достъп или копие – и файл с данните.</li>
+        </ol>
+        <p class="muted small">Можете да изтриете профила си и сами – от „Профил“ → „Изтриване на профила“. Имате право на жалба до Комисията за защита на личните данни (cpdp.bg).</p>
+      </section>
     </section>
   </main>
 

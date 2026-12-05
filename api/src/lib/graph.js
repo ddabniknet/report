@@ -94,7 +94,7 @@ const list = () => env('SP_LIST_ID');
 const drive = () => env('SP_DRIVE_ID');
 
 export const FIELDS = [
-  'Title', 'Description', 'Category', 'Settlement', 'Address', 'Latitude', 'Longitude',
+  'Title', 'Description', 'Category', 'Subcategory', 'Settlement', 'Address', 'Latitude', 'Longitude',
   'Status', 'IsPublic', 'PublicResponse', 'PhotoCount', 'ReporterId', 'Created', 'Modified',
   'ShowReporter', 'ReporterName', 'ReporterEmail', 'InternalNotes', 'GpsAccuracy', 'LocationSource',
   'Confirmations', 'CommentCount', 'Urgent', 'DuplicateOf', 'StatusLog',
@@ -124,7 +124,14 @@ export async function getItem(id) {
 }
 
 export async function createItem(fields) {
-  return graph('POST', `/sites/${site()}/lists/${list()}/items`, { json: { fields } });
+  try {
+    return await graph('POST', `/sites/${site()}/lists/${list()}/items`, { json: { fields } });
+  } catch (err) {
+    // Until provisioning/08-categories.ps1 has added the column, store the signal without it.
+    if (fields.Subcategory === undefined || !/Subcategory' is not recognized/.test(err.message)) throw err;
+    const { Subcategory, ...rest } = fields;
+    return graph('POST', `/sites/${site()}/lists/${list()}/items`, { json: { fields: rest } });
+  }
 }
 
 export async function updateFields(id, fields) {
@@ -202,10 +209,12 @@ export const updateUser = (id, fields) => graph('PATCH', `${usersPath()}/${encod
 
 /** Sends a plain-text email from MAIL_FROM (needs the Exchange "Application Mail.Send" role for that mailbox). */
 /** Sends { subject, html } (or { subject, text }) from MAIL_FROM. */
-export async function sendMail(to, { subject, html, text }) {
+/** attachments: [{ name, contentType, content (string) }] */
+export async function sendMail(to, { subject, html, text, attachments = [] }) {
   return graph('POST', `/users/${encodeURIComponent(env('MAIL_FROM'))}/sendMail`, {
     json: {
-      message: { subject, body: html ? { contentType: 'HTML', content: html } : { contentType: 'Text', content: text }, toRecipients: [{ emailAddress: { address: to } }] },
+      message: { subject, body: html ? { contentType: 'HTML', content: html } : { contentType: 'Text', content: text }, toRecipients: [{ emailAddress: { address: to } }],
+        ...(attachments.length ? { attachments: attachments.map((a) => ({ '@odata.type': '#microsoft.graph.fileAttachment', name: a.name, contentType: a.contentType, contentBytes: Buffer.from(a.content, 'utf8').toString('base64') })) } : {}) },
       saveToSentItems: false,
     },
   });

@@ -8,21 +8,24 @@ import 'leaflet/dist/leaflet.css';
 import './style.css';
 import {
   addComment, createSignal, deleteMe, fetchActivity, fetchMySignals, fetchProfile, fetchPublicSignals,
-  fetchRanking, photoUrl, toggleConfirm, toggleFollow, updateMe,
+  fetchRanking, fetchUser, photoUrl, toggleConfirm, toggleFollow, updateMe,
 } from './api.js';
 import { siteFooter } from './brand.js';
 import { currentUser, initAuth, logout } from './auth.js';
 import { apiReady, catalog, categoryByName } from './config.js';
 import { initLogin, showLogin } from './login.js';
 import { initFeedback, showFeedback } from './feedback.js';
+import { initGdpr, showGdpr } from './gdpr.js';
 import { prepareJpeg } from './photos.js';
 import {
   $, $$, ago, categoryIcon, distance, el, fmtDate, fmtDateTime, fmtDistance, icon, initials, LEVEL_NAMES, levelChip,
   markerIcon, STATUS_DOT, statusBadge, tiles, toast, fill } from './ui.js';
 
 const CENTER = [43.4, 24.43];
-const SHORT = { roads: 'Пътища', lighting: 'Осветление', waste: 'Отпадъци', water: 'ВиК', greenery: 'Паркове', animals: 'Животни', transport: 'Транспорт', buildings: 'Сгради', other: 'Друго' };
-const LEVEL_MIN = [0, 0, 100, 250, 500, 1000];
+const SHORT = Object.fromEntries(catalog.categories.map((c) => [c.id, c.short || c.name]));
+const LEVEL_MIN = [0, 0, 50, 120, 250, 400, 600, 900, 1300, 2000, 3000];
+const BADGE_ICON = { first: 'flag', photo: 'camera', resolved10: 'check', night: 'moon', villages: 'map', confirm50: 'thumb', year: 'clock', ambassador: 'trophy', helper: 'users', hero: 'star' };
+const inSeason = (c) => !c.months || c.months.includes(new Date().getMonth() + 1);
 const state = { signals: [], boundary: null, mapCat: '', listCat: '', here: null, profile: null, loaded: false };
 const desktop = () => matchMedia('(min-width: 900px)').matches;
 
@@ -42,7 +45,9 @@ function parseHash(hash) {
   for (const [re, to] of LEGACY) { const m = hash.match(re); if (m) { history.replaceState(null, '', to(m)); hash = to(m); } }
   const m = hash.match(/^#\/s\/(\d+)$/);
   if (m) return { view: 'signal', id: Number(m[1]) };
-  const v = (hash.match(/^#\/(list|new|rank|me|login|feedback)$/) || [])[1];
+  const u = hash.match(/^#\/u\/(\d+)$/);
+  if (u) return { view: 'user', id: Number(u[1]) };
+  const v = (hash.match(/^#\/(list|new|rank|me|login|feedback|gdpr)$/) || [])[1];
   return { view: v || 'map' };
 }
 let navCount = 0;
@@ -69,12 +74,15 @@ async function route() {
   else if (r.view === 'me') renderMe();
   else if (r.view === 'login') showLogin();
   else if (r.view === 'feedback') showFeedback();
+  else if (r.view === 'user') renderUser(r.id);
+  else if (r.view === 'gdpr') showGdpr();
 }
 window.addEventListener('hashchange', (e) => { if (location.hash === '#/feedback') sessionStorage.setItem('fbFrom', new URL(e.oldURL).hash || '#/'); });
 window.addEventListener('hashchange', route);
 // Publisher, social channels and data controller (the profile view adds its own after each render).
-for (const sel of ['#v-list', '#v-rank', '#v-login', '#v-feedback', '.map-aside']) $(sel).append(siteFooter());
+for (const sel of ['#v-list', '#v-rank', '#v-login', '#v-feedback', '#v-gdpr', '.map-aside']) $(sel).append(siteFooter());
 initFeedback();
+initGdpr();
 document.addEventListener('click', (e) => {
   const back = e.target.closest('[data-back]');
   if (back && navCount > 1) { e.preventDefault(); history.back(); }
@@ -103,7 +111,7 @@ const matches = (s, cat, q) => (!cat || s.category === cat)
   && (!q || `${s.id} ${s.title} ${s.description} ${s.address} ${s.settlement}`.toLowerCase().includes(q));
 
 function chips(container, getCat, setCat) {
-  const all = [['', 'Всички'], ...catalog.categories.map((c) => [c.name, SHORT[c.id] || c.name])];
+  const all = [['', 'Всички'], ...catalog.categories.filter((c) => inSeason(c) || state.signals.some((s) => s.category === c.name)).map((c) => [c.name, SHORT[c.id] || c.name])];
   fill(container, ...all.map(([value, label]) => el('button', {
     type: 'button', class: 'chip', 'aria-pressed': String(getCat() === value),
     onclick: () => { setCat(value); for (const b of container.children) b.setAttribute('aria-pressed', String(b === container.children[all.findIndex((x) => x[0] === value)])); },
@@ -337,19 +345,20 @@ async function renderSignal(id) {
       photos.length > 1 ? el('span', { class: 'count' }, `${photos.length} снимки`) : null),
     el('section', { class: 'card lift' },
       el('div', { class: 'meta' }, statusBadge(s.status), s.urgent ? el('span', { class: 'st urgent' }, 'Спешно') : null,
-        el('span', { class: 'st soft' }, SHORT[categoryByName[s.category]?.id] || s.category), el('span', { class: 'st soft' }, `№ ${s.id}`)),
+        el('span', { class: 'st soft' }, SHORT[categoryByName[s.category]?.id] || s.category), s.subcategory ? el('span', { class: 'st soft' }, s.subcategory) : null, el('span', { class: 'st soft' }, `№ ${s.id}`)),
       el('h1', { class: 'title' }, s.title),
       el('p', { class: 'desc' }, s.description),
       el('div', { class: 'who' },
         el('span', { class: 'avatar sm' }, s.reporter ? initials(s.reporter) : icon('user', { size: 16 })),
-        el('span', {}, el('strong', {}, s.reporter || 'Анонимен съсед'), ' ', levelChip(s.reporterLevel), el('br'),
+        el('span', {}, s.reporterId ? el('a', { class: 'plain-link', href: `#/u/${s.reporterId}` }, el('strong', {}, s.reporter)) : el('strong', {}, s.reporter || 'Анонимен съсед'), ' ', levelChip(s.reporterLevel), el('br'),
           el('small', { class: 'muted' }, `${ago(s.created)} · ${s.settlement}`)))),
     el('div', { class: 'actions' }, confirmBtn, followBtn),
     el('section', { class: 'card' },
       el('h2', {}, 'Какво стана досега'),
       el('ol', { class: 'timeline' }, steps.map((x, i) => el('li', { class: i < curIdx ? 'done' : i === curIdx ? 'now' : '', style: `--c:${STATUS_DOT[x.name]}` },
         el('strong', {}, x.name === 'Нов' ? 'Подаден' : x.name), when(x.name) ? el('small', { class: 'muted' }, fmtDateTime(when(x.name))) : null))),
-      s.response ? el('div', { class: 'response' }, el('strong', {}, 'Отговор от Д.Дъбник.НЕТ'), el('p', {}, s.response)) : null),
+      s.response ? el('div', { class: 'response' }, el('strong', {}, 'Отговор от Д.Дъбник.НЕТ'), el('p', {}, s.response)) : null,
+      categoryByName[s.category]?.owner ? el('small', { class: 'muted' }, `Отговорна институция: ${categoryByName[s.category].owner}`) : null),
     el('section', { class: 'card' },
       el('h2', {}, 'Място'),
       el('div', { id: 'mini-map', class: 'mini-map' }),
@@ -409,7 +418,7 @@ async function renderSignal(id) {
     $('#comments-title').textContent = `Коментари · ${act.comments.length}`;
     fill(comments, ...(act.comments.length ? act.comments.map((c) => el('div', { class: 'comment' },
       el('span', { class: `avatar sm${c.badge ? ' staff' : ''}` }, initials(c.name)),
-      el('div', {}, el('strong', {}, c.name), ' ', c.badge ? el('span', { class: 'st ok' }, c.badge) : levelChip(c.level), ' ',
+      el('div', {}, c.userId ? el('a', { class: 'plain-link', href: `#/u/${c.userId}` }, el('strong', {}, c.name)) : el('strong', {}, c.name), ' ', c.badge ? el('span', { class: 'st ok' }, c.badge) : levelChip(c.level), ' ',
         el('small', { class: 'muted' }, ago(c.created)), el('p', {}, c.text))))
       : [el('p', { class: 'muted' }, 'Още няма коментари.')]));
   };
@@ -437,18 +446,43 @@ let accuracyCircle = null;
 let picked = null;
 let photos = [];
 let category = '';
+let subcategory = '';
+let autoTitle = '';
 let watchId = null;
 let gpsTimer = null;
 
 for (const v of catalog.settlements) form.elements.settlement.append(el('option', { value: v }, v));
-fill($('#cat-grid'), ...catalog.categories.map((c) => el('button', {
+fill($('#cat-grid'), ...catalog.categories.filter(inSeason).map((c) => el('button', {
   type: 'button', class: 'cat', role: 'radio', 'aria-checked': 'false', style: `--c:${c.color}`, title: c.name,
   onclick: (e) => {
     category = c.name;
     for (const b of $$('#cat-grid .cat')) b.setAttribute('aria-checked', String(b === e.currentTarget));
+    setSub('');
+    renderSubs();
     progress();
   },
 }, icon(c.id, { size: 26 }), SHORT[c.id] || c.name)));
+
+/** Step 2b: what exactly (optional), who is responsible, and whether it is urgent. */
+function setSub(name) {
+  subcategory = name;
+  const t = form.elements.title;
+  // Pre-fill the title with the subcategory, unless the citizen already wrote their own.
+  if (!t.value.trim() || t.value === autoTitle) { t.value = name; autoTitle = name; }
+  for (const b of $$('#sub-pick .chip')) b.setAttribute('aria-pressed', String(b.dataset.sub === name));
+  const s = categoryByName[category]?.subs?.find((x) => x.name === name);
+  $('#sub-urgent').hidden = !s?.urgent;
+  progress();
+}
+function renderSubs() {
+  const c = categoryByName[category];
+  const box = $('#sub-box');
+  box.hidden = !c;
+  if (!c) return;
+  fill($('#sub-pick'), (c.subs || []).map((s) => el('button', { type: 'button', class: `chip${s.urgent ? ' hot' : ''}`, 'data-sub': s.name, 'aria-pressed': 'false', onclick: () => setSub(subcategory === s.name ? '' : s.name) }, s.name)));
+  $('#sub-title').hidden = !c.subs?.length;
+  $('#sub-owner').textContent = c.owner ? `Отговаря: ${c.owner}. Редакцията проверява сигнала и го насочва.` : '';
+}
 
 function progress() {
   const done = [Boolean(picked && form.elements.settlement.value), Boolean(category),
@@ -600,6 +634,10 @@ function resetForm() {
   pickMarker?.remove(); pickMarker = null;
   accuracyCircle?.remove(); accuracyCircle = null;
   category = '';
+  subcategory = '';
+  autoTitle = '';
+  renderSubs();
+  $('#sub-urgent').hidden = true;
   for (const b of $$('#cat-grid .cat')) b.setAttribute('aria-checked', 'false');
   $('#form-error').textContent = '';
   $('#desc-count').textContent = '0 / 3000';
@@ -623,7 +661,7 @@ form.addEventListener('submit', async (e) => {
     localStorage.setItem('signals.showName', form.elements.showName.checked ? '1' : '0');
     const res = await createSignal({
       title: form.elements.title.value, description: form.elements.description.value,
-      category, settlement: form.elements.settlement.value,
+      category, subcategory, settlement: form.elements.settlement.value,
       address: form.elements.address.value, lat: picked.lat, lng: picked.lng, accuracy: picked.accuracy,
       showName: form.elements.showName.checked, consent: true,
       photos: photos.map(({ type, data }) => ({ type, data })),
@@ -644,6 +682,7 @@ form.addEventListener('submit', async (e) => {
 /* ---------- Ranking ---------- */
 
 let rankPeriod = 'month';
+let rankPlace = '';
 for (const b of $$('#rank-period button')) {
   b.addEventListener('click', () => {
     rankPeriod = b.dataset.p;
@@ -651,37 +690,67 @@ for (const b of $$('#rank-period button')) {
     renderRank();
   });
 }
+fill($('#rank-place'), [['', 'Цялата община'], ...catalog.settlements.map((v) => [v, v])].map(([v, label]) => el('button', {
+  type: 'button', class: 'chip', 'aria-pressed': String(v === rankPlace), 'data-v': v,
+  onclick: () => { rankPlace = v; for (const x of $$('#rank-place .chip')) x.setAttribute('aria-pressed', String(x.dataset.v === v)); renderRank(); },
+}, label)));
+
+const PERIOD_TEXT = { week: 'тази седмица', month: 'този месец', year: 'тази година', all: 'за всички времена' };
+/** Avatar with the level number in a ring; anonymous citizens get a neutral icon. */
+const lvAvatar = (r, cls = 'sm') => el('span', { class: `avatar ${cls} lv-ring l${Math.min(10, r.level || 1)}${r.anonymous ? ' anon' : ''}` },
+  r.anonymous ? icon('user', { size: cls === 'sm' ? 18 : 26 }) : initials(r.name), el('i', {}, String(r.level || 1)));
+
+function levelProgress(lv) {
+  const cur = LEVEL_MIN[lv.level] ?? 0;
+  return lv.next ? Math.round(((lv.points - cur) / (lv.next.min - cur)) * 100) : 100;
+}
+
 async function renderRank() {
   const body = $('#rank-body');
   fill(body, el('p', { class: 'muted empty' }, 'Зареждане…'));
   let data = null;
-  try { data = await fetchRanking(rankPeriod); } catch { /* shown below */ }
+  try { data = await fetchRanking(rankPeriod, rankPlace); } catch { /* shown below */ }
   if (current !== 'rank') return;
-  const row = (r) => el('li', { class: `rank-row${r.me ? ' me' : ''}` },
+  const row = (r) => el('li', {}, el('a', { class: `rank-row${r.me ? ' me' : ''}`, href: `#/u/${r.userId}` },
     el('span', { class: 'pos' }, String(r.rank)),
-    el('span', { class: 'avatar sm' }, initials(r.name)),
-    el('span', { class: 'grow' }, el('strong', {}, r.me ? `${r.name} (вие)` : r.name), el('br'), el('small', { class: 'muted' }, `Ниво ${r.level} · ${LEVEL_NAMES[r.level]}`)),
-    el('b', {}, `${r.points}`));
+    lvAvatar(r),
+    el('span', { class: 'grow' }, el('strong', {}, r.me ? `${r.name} (вие)` : r.name), el('br'),
+      el('small', { class: 'muted' }, [`${LEVEL_NAMES[r.level]}`, r.signals ? `${r.signals} сигн.` : null, r.resolved ? `${r.resolved} решени` : null, r.settlement && !rankPlace ? r.settlement : null].filter(Boolean).join(' · '))),
+    el('b', { class: 'xp' }, `${r.points}`, el('small', {}, ' XP'))));
   const top = data?.top || [];
   const podium = top.slice(0, 3);
   const villages = catalog.settlements.map((v) => [v, state.signals.filter((s) => s.settlement === v).length]).sort((a, b) => b[1] - a[1]);
   const maxV = Math.max(1, villages[0]?.[1] || 1);
   const myLevel = state.profile?.level;
-  fill(body, 
-    podium.length ? el('div', { class: 'podium' }, [1, 0, 2].map((i) => podium[i] && el('div', { class: `pod p${i + 1}` },
-      el('span', { class: 'avatar' }, initials(podium[i].name)), el('strong', {}, podium[i].name),
+  const levels = data?.levels || LEVEL_NAMES.slice(1).map((name, i) => ({ level: i + 1, name, min: LEVEL_MIN[i + 1] }));
+  fill(body,
+    // Your place
+    currentUser() && myLevel ? el('a', { class: 'card my-rank', href: state.profile?.id ? `#/u/${state.profile.id}` : '#/me' },
+      el('div', { class: 'row2' },
+        el('span', {}, el('small', { class: 'muted' }, `Вашето място ${PERIOD_TEXT[rankPeriod]}${rankPlace ? ` · ${rankPlace}` : ''}`), el('br'),
+          ...(data?.me ? [el('strong', { class: 'big-num' }, `${data.me.rank}.`), el('span', { class: 'muted' }, ` от ${data.total}`)] : [el('strong', {}, 'Още нямате точки за периода')])),
+        el('span', { class: 'right' }, el('b', {}, `Ниво ${myLevel.level}`), el('br'), el('small', { class: 'muted' }, myLevel.name))),
+      el('div', { class: 'bar gold' }, el('i', { style: `width:${Math.max(3, levelProgress(myLevel))}%` })),
+      el('small', { class: 'muted' }, myLevel.next ? `${myLevel.points} XP · още ${myLevel.next.min - myLevel.points} до „${myLevel.next.name}“` : `${myLevel.points} XP · най-високото ниво!`))
+      : !currentUser() ? el('a', { class: 'card my-rank cta', href: '#/login' }, el('strong', {}, 'Влезте и се включете в класацията'), el('small', { class: 'muted' }, 'Точки се печелят с всеки полезен сигнал.')) : null,
+    podium.length ? el('div', { class: 'podium' }, [1, 0, 2].map((i) => podium[i] && el('a', { class: `pod p${i + 1}`, href: `#/u/${podium[i].userId}` },
+      lvAvatar(podium[i], ''), el('strong', {}, podium[i].name), el('small', { class: 'muted' }, LEVEL_NAMES[podium[i].level]),
       el('div', { class: 'block' }, el('b', {}, String(i + 1)), el('small', {}, `${podium[i].points} XP`))))) : null,
     el('section', { class: 'card' },
       top.length > 3 ? el('ol', { class: 'rank-list' }, top.slice(3).map(row)) : null,
-      !top.length ? el('p', { class: 'muted' }, data ? 'Още няма точки за този период. Подайте сигнал и бъдете първи!' : 'Класацията не можа да се зареди.') : null,
-      data?.me && !top.some((r) => r.me) ? el('ol', { class: 'rank-list' }, row({ ...data.me, me: true })) : null,
-      el('small', { class: 'muted' }, 'Който не е избрал публично име, се показва като „Анонимен съсед“.')),
+      !top.length ? el('p', { class: 'muted' }, data ? `Още няма точки ${PERIOD_TEXT[rankPeriod]}${rankPlace ? ` в ${rankPlace}` : ''}. Подайте сигнал и бъдете първи!` : 'Класацията не можа да се зареди.') : null,
+      data?.me && !top.some((r) => r.me) ? el('ol', { class: 'rank-list' }, row(data.me)) : null,
+      el('small', { class: 'muted' }, 'Натиснете човек, за да видите профила му. Който не е избрал публично име, се показва като „Анонимен съсед“.')),
     el('section', { class: 'card' },
-      el('h2', {}, 'Нивата'),
-      el('ol', { class: 'levels' }, (data?.levels || LEVEL_NAMES.slice(1).map((name, i) => ({ level: i + 1, name, min: LEVEL_MIN[i + 1] }))).map((l) => el('li', { class: myLevel?.level === l.level ? 'me' : '' },
-        el('span', { class: 'lvn' }, String(l.level)),
+      el('h2', {}, `Нивата · ${levels.length}`),
+      el('ol', { class: 'levels' }, levels.map((l) => el('li', { class: `${myLevel?.level === l.level ? 'me' : ''}${myLevel && myLevel.level > l.level ? ' passed' : ''}` },
+        el('span', { class: `lvn l${l.level}` }, String(l.level)),
         el('span', { class: 'grow' }, el('strong', {}, l.name), myLevel?.level === l.level ? el('small', {}, ' – вие сте тук') : null, l.perk ? el('small', { class: 'muted block' }, l.perk) : null),
         el('span', { class: 'muted' }, `${l.min} XP`))))),
+    el('section', { class: 'card' },
+      el('h2', {}, 'Как се печелят точки'),
+      el('ul', { class: 'rules' }, [['Подаден сигнал', 10], ['Снимка към сигнала', 5], ['Сигналът е публикуван', 20], ['Сигналът е решен', 50], ['„И аз го виждам“ на чужд сигнал', 2], ['Отхвърлен или фалшив сигнал', -20]]
+        .map(([t, n]) => el('li', {}, el('span', {}, t), el('b', { class: n < 0 ? 'bad' : 'gold' }, n > 0 ? `+${n}` : String(n)))))),
     el('section', { class: 'card' },
       el('h2', {}, 'Най-активни села'),
       villages.map(([v, n]) => el('div', { class: 'bar-row' }, el('div', { class: 'row2' }, el('strong', {}, v), el('span', {}, `${n} сигнала`)),
@@ -689,7 +758,53 @@ async function renderRank() {
   );
 }
 
+/* ---------- Public profile of a citizen ---------- */
+
+async function renderUser(id) {
+  const view = $('#v-user');
+  fill(view, el('p', { class: 'muted empty' }, 'Зареждане…'));
+  let u = null;
+  let error = '';
+  try { u = await fetchUser(id); } catch (e) { error = e.message; }
+  if (current !== 'user') return;
+  const back = el('a', { class: 'round', href: '#/rank', 'data-back': '', 'aria-label': 'Назад' }, icon('back'));
+  if (!u) return fill(view, el('header', { class: 'page-head' }, back, el('h1', {}, 'Профил')), el('p', { class: 'muted empty' }, error || 'Профилът не е намерен.'), siteFooter());
+  const lv = u.level;
+  const earned = u.badges.filter((b) => b.earned);
+  fill(view,
+    el('header', { class: 'page-head' }, back, el('h1', {}, u.me ? 'Вашият публичен профил' : 'Профил')),
+    el('header', { class: 'me-head pub' },
+      el('div', { class: 'row2' },
+        lvAvatar({ ...u, level: lv.level }, 'lg'),
+        el('div', { class: 'grow' }, el('h1', {}, u.name), el('small', {}, [u.rank ? `${u.rank}. място в общината` : null, `с нас от ${u.since}`].filter(Boolean).join(' · ')))),
+      el('div', { class: 'level-box' },
+        el('b', {}, `Ниво ${lv.level} · ${lv.name}`),
+        el('div', { class: 'bar gold' }, el('i', { style: `width:${Math.max(3, levelProgress(lv))}%` })),
+        el('div', { class: 'row2' }, el('span', {}, el('strong', {}, String(lv.points)), ' XP'),
+          el('span', {}, lv.next ? `следва „${lv.next.name}“ при ${lv.next.min} XP` : 'Най-високото ниво!')))),
+    u.anonymous ? el('p', { class: 'muted anon-note' }, icon('eye', { size: 16 }), u.me ? ' Показвате се като „Анонимен съсед“. Името се включва от „Профил“ → „Публично име“.' : ' Този съсед е избрал да остане анонимен – виждат се само нивото и постиженията.') : null,
+    el('div', { class: 'stats four' },
+      el('div', { class: 'stat' }, el('b', {}, String(u.stats.signals)), el('small', {}, 'публикувани')),
+      el('div', { class: 'stat' }, el('b', { class: 'ok' }, String(u.stats.resolved)), el('small', {}, 'решени')),
+      el('div', { class: 'stat' }, el('b', {}, String(u.stats.confirmations)), el('small', {}, 'потвърждения')),
+      el('div', { class: 'stat' }, el('b', {}, String(u.stats.settlements)), el('small', {}, 'села'))),
+    el('section', { class: 'card' },
+      el('h2', {}, `Значки · ${earned.length} от ${u.badges.length}`),
+      el('div', { class: 'badges' }, u.badges.map((b) => el('div', { class: `badge${b.earned ? ' on' : ''}`, title: b.desc },
+        el('span', { class: 'medal' }, icon(b.earned ? (BADGE_ICON[b.id] || 'star') : 'star', { size: 22 })), el('small', {}, b.name))))),
+    !u.anonymous ? el('section', { class: 'card' },
+      el('h2', {}, 'Подписани сигнали'),
+      u.signals.length ? el('ol', { class: 'cards plain' }, u.signals.map((s) => el('li', {}, el('a', { class: 'card', href: `#/s/${s.id}` },
+        el('span', { class: 'th ico', style: `--c:${categoryByName[s.category]?.color || '#6b7378'}` }, icon(categoryIcon(s.category), { size: 24 })),
+        el('span', { class: 'main' }, el('strong', {}, s.title), el('small', { class: 'muted' }, `${s.settlement} · ${fmtDate(s.created)}`), el('span', { class: 'meta' }, statusBadge(s.status)))))))
+        : el('p', { class: 'muted' }, 'Няма сигнали, подписани с името.')) : null,
+    u.me ? el('a', { class: 'btn ghost', href: '#/me' }, icon('gear'), 'Настройки на профила') : null,
+    siteFooter(),
+  );
+}
+
 /* ---------- Profile ---------- */
+
 
 async function loadProfile() {
   if (!currentUser()) { state.profile = null; renderAccount(); return null; }
@@ -731,7 +846,8 @@ async function renderMe() {
     el('header', { class: 'me-head' },
       el('div', { class: 'row2' },
         el('span', { class: 'avatar lg' }, initials(user.name || user.email)),
-        el('div', { class: 'grow' }, el('h1', {}, user.name || 'Профил'), el('small', {}, `${user.email || ''}${via ? ` · вход с ${via}` : ''}`))),
+        el('div', { class: 'grow' }, el('h1', {}, user.name || 'Профил'), el('small', {}, `${user.email || ''}${via ? ` · вход с ${via}` : ''}`),
+          p?.id ? el('a', { class: 'me-public', href: `#/u/${p.id}` }, icon('eye', { size: 16 }), ` Как ви виждат другите (${p.shownAs})`) : null)),
       el('div', { class: 'level-box' },
         el('b', {}, `Ниво ${lv.level} · ${lv.name}`),
         el('div', { class: 'bar gold' }, el('i', { style: `width:${Math.max(3, pct)}%` })),
@@ -744,7 +860,7 @@ async function renderMe() {
     p ? el('section', { class: 'card' },
       el('h2', {}, `Значки · ${p.badges.filter((b) => b.earned).length} от ${p.badges.length}`),
       el('div', { class: 'badges' }, p.badges.map((b) => el('div', { class: `badge${b.earned ? ' on' : ''}`, title: b.desc },
-        el('span', { class: 'medal' }, icon(b.earned ? ({ first: 'flag', photo: 'camera', resolved10: 'check', night: 'moon', villages: 'map', confirm50: 'thumb', year: 'clock', ambassador: 'trophy' }[b.id] || 'star') : 'star', { size: 22 })),
+        el('span', { class: 'medal' }, icon(b.earned ? (BADGE_ICON[b.id] || 'star') : 'star', { size: 22 })),
         el('small', {}, b.name))))) : null,
     el('section', { class: 'card' },
       el('div', { class: 'row2' }, el('h2', {}, 'Моите сигнали'), el('a', { class: 'link', href: '#/new' }, '+ Нов')),
@@ -766,6 +882,7 @@ async function renderMe() {
     el('section', { class: 'card links' },
       ['operator', 'admin'].includes(user.role) ? el('a', { class: 'btn dark', href: '/operator.html' }, icon('tools'), 'Операторски панел') : null,
       el('a', { class: 'btn ghost', href: '#/feedback' }, icon('chat'), 'Грешка в сайта или идея?'),
+      el('a', { class: 'btn ghost', href: '#/gdpr' }, icon('shield'), 'Моите лични данни (GDPR)'),
       el('button', { type: 'button', class: 'btn ghost', onclick: () => { logout(); state.profile = null; renderAccount(); toast('Излязохте от профила си.'); location.hash = '#/'; } }, icon('logout'), 'Изход'),
       el('details', { class: 'danger-zone' }, el('summary', {}, 'Изтриване на профила'),
         el('p', { class: 'muted' }, 'Профилът ви се изтрива окончателно. Сигналите ви остават, но без вашето име и имейл.'),
