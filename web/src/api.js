@@ -51,3 +51,9 @@ export const adminDeleteTemplate = (id) => call(`/admin/templates/${id}`, { meth
 export const adminUserPoints = (id, points, reason) => call(`/admin/users/${id}/points`, { method: 'POST', body: { points, reason }, auth: true });
 export const adminUserBadge = (id, badge, on) => call(`/admin/users/${id}/badges`, { method: 'POST', body: { badge, on }, auth: true });
 export const adminUserHistory = (id) => call(`/admin/users/${id}/history`, { auth: true });
+
+// Feedback about the site (anyone; signed-in users are recognised)
+export const sendFeedback = (fb) => call('/feedback', { method: 'POST', body: fb, auth: optAuth() });
+export const adminFeedback = () => call('/admin/feedback', { auth: true });
+export const adminUpdateFeedback = (id, done) => call(`/admin/feedback/${id}`, { method: 'PATCH', body: { done }, auth: true });
+export const adminDeleteFeedback = (id) => call(`/admin/feedback/${id}`, { method: 'DELETE', auth: true });

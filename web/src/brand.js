@@ -33,6 +33,34 @@ function glyph(path) {
 export const socialLinks = () => el('div', { class: 'social' }, SOCIAL.map((s) =>
   el('a', { class: `soc ${s.id}`, href: s.href, target: '_blank', rel: 'noopener', 'aria-label': s.label, title: s.name, style: `--c:${s.color}` }, glyph(s.path))));
 
+/** Full-colour sign-in logos (Google "G", Facebook "f" in a circle, Microsoft squares). */
+const LOGIN_LOGOS = {
+  google: { box: '0 0 48 48', paths: [
+    ['#FFC107', 'M43.6 20.1H42V20H24v8h11.3c-1.6 4.7-6.1 8-11.3 8-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 8 3l5.7-5.7C34 6.1 29.3 4 24 4 13 4 4 13 4 24s9 20 20 20 20-9 20-20c0-1.3-.1-2.6-.4-3.9z'],
+    ['#FF3D00', 'M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 8 3l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z'],
+    ['#4CAF50', 'M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2A11.9 11.9 0 0 1 24 36c-5.2 0-9.6-3.3-11.3-7.9l-6.5 5C9.5 39.6 16.2 44 24 44z'],
+    ['#1976D2', 'M43.6 20.1H42V20H24v8h11.3a12 12 0 0 1-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.6-.4-3.9z'],
+  ] },
+  facebook: { box: '0 0 24 24', paths: [
+    ['#0866FF', 'M12 0a12 12 0 1 0 0 24 12 12 0 0 0 0-24z'],
+    ['#fff', 'M13.4 24v-8.5h2.9l.5-3.6h-3.4V9.8c0-1 .3-1.8 1.8-1.8h1.8V4.8c-.3 0-1.4-.1-2.7-.1-2.7 0-4.4 1.6-4.4 4.6v2.6H7v3.6h2.9V24z'],
+  ] },
+  ms: { box: '0 0 24 24', paths: [['#F25022', 'M1 1h10.5v10.5H1z'], ['#7FBA00', 'M12.5 1H23v10.5H12.5z'], ['#00A4EF', 'M1 12.5h10.5V23H1z'], ['#FFB900', 'M12.5 12.5H23V23H12.5z']] },
+};
+export function loginLogo(id, size = 22) {
+  const ns = 'http://www.w3.org/2000/svg';
+  const { box, paths } = LOGIN_LOGOS[id];
+  const svg = document.createElementNS(ns, 'svg');
+  for (const [k, v] of [['viewBox', box], ['width', size], ['height', size], ['aria-hidden', 'true'], ['class', 'brand-logo']]) svg.setAttribute(k, v);
+  for (const [color, d] of paths) {
+    const p = document.createElementNS(ns, 'path');
+    p.setAttribute('fill', color);
+    p.setAttribute('d', d);
+    svg.append(p);
+  }
+  return svg;
+}
+
 /** Compact footer: logo and social icons on one row, the data controller on one small line. */
 export function siteFooter() {
   const c = CONTROLLER;
@@ -44,5 +72,6 @@ export function siteFooter() {
     el('p', { class: 'foot-legal' },
       `Администратор на лични данни: ${c.name}, ЕИК ${c.eik} · `,
       el('a', { href: '/poveritelnost.html' }, 'Поверителност'), ' · ',
-      el('a', { href: '/pravila.html' }, 'Правила')));
+      el('a', { href: '/pravila.html' }, 'Правила'), ' · ',
+      el('a', { href: '/#/feedback' }, 'Грешка или идея?')));
 }

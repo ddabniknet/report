@@ -14,6 +14,7 @@ import { siteFooter } from './brand.js';
 import { currentUser, initAuth, logout } from './auth.js';
 import { apiReady, catalog, categoryByName } from './config.js';
 import { initLogin, showLogin } from './login.js';
+import { initFeedback, showFeedback } from './feedback.js';
 import { prepareJpeg } from './photos.js';
 import {
   $, $$, ago, categoryIcon, distance, el, fmtDate, fmtDateTime, fmtDistance, icon, initials, LEVEL_NAMES, levelChip,
@@ -41,7 +42,7 @@ function parseHash(hash) {
   for (const [re, to] of LEGACY) { const m = hash.match(re); if (m) { history.replaceState(null, '', to(m)); hash = to(m); } }
   const m = hash.match(/^#\/s\/(\d+)$/);
   if (m) return { view: 'signal', id: Number(m[1]) };
-  const v = (hash.match(/^#\/(list|new|rank|me|login)$/) || [])[1];
+  const v = (hash.match(/^#\/(list|new|rank|me|login|feedback)$/) || [])[1];
   return { view: v || 'map' };
 }
 let navCount = 0;
@@ -67,10 +68,13 @@ async function route() {
   else if (r.view === 'rank') renderRank();
   else if (r.view === 'me') renderMe();
   else if (r.view === 'login') showLogin();
+  else if (r.view === 'feedback') showFeedback();
 }
+window.addEventListener('hashchange', (e) => { if (location.hash === '#/feedback') sessionStorage.setItem('fbFrom', new URL(e.oldURL).hash || '#/'); });
 window.addEventListener('hashchange', route);
 // Publisher, social channels and data controller (the profile view adds its own after each render).
-for (const sel of ['#v-list', '#v-rank', '#v-login', '.map-aside']) $(sel).append(siteFooter());
+for (const sel of ['#v-list', '#v-rank', '#v-login', '#v-feedback', '.map-aside']) $(sel).append(siteFooter());
+initFeedback();
 document.addEventListener('click', (e) => {
   const back = e.target.closest('[data-back]');
   if (back && navCount > 1) { e.preventDefault(); history.back(); }
@@ -761,6 +765,7 @@ async function renderMe() {
     settings,
     el('section', { class: 'card links' },
       ['operator', 'admin'].includes(user.role) ? el('a', { class: 'btn dark', href: '/operator.html' }, icon('tools'), 'Операторски панел') : null,
+      el('a', { class: 'btn ghost', href: '#/feedback' }, icon('chat'), 'Грешка в сайта или идея?'),
       el('button', { type: 'button', class: 'btn ghost', onclick: () => { logout(); state.profile = null; renderAccount(); toast('Излязохте от профила си.'); location.hash = '#/'; } }, icon('logout'), 'Изход'),
       el('details', { class: 'danger-zone' }, el('summary', {}, 'Изтриване на профила'),
         el('p', { class: 'muted' }, 'Профилът ви се изтрива окончателно. Сигналите ви остават, но без вашето име и имейл.'),

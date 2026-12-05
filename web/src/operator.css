@@ -163,3 +163,14 @@ body[data-view="swipe"] .op-side { display: none; }
   .hb { grid-template-columns: 110px 1fr 54px; }
   .charts { grid-template-columns: 1fr; }
 }
+
+/* Feedback */
+.fb-list { display: flex; flex-direction: column; gap: 12px; }
+.fb-item.done { opacity: .7; }
+.fb-kind { display: inline-flex; align-items: center; gap: 6px; font: 800 13px var(--sans); padding: 4px 10px; border-radius: 999px; background: #EEF2EF; color: #3E4E46; }
+.fb-kind.bug { background: var(--bad-soft); color: var(--bad); }
+.fb-kind.idea { background: #E3EAF9; color: #1F4BB8; }
+.fb-kind.rating { background: #FBF1DC; color: #7A5410; }
+.fb-rate { letter-spacing: 1px; color: #B8862B; margin-left: 4px; }
+.fb-text { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.fb-actions { display: inline-flex; align-items: center; gap: 14px; }

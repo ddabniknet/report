@@ -287,7 +287,8 @@
           "comment",
           "follow",
           "points",
-          "template"
+          "template",
+          "feedback"
         ],
         "indexed": true
       },

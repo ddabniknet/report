@@ -185,6 +185,38 @@
         <button type="button" class="link" id="auth-forgot" data-show="login">Забравена парола?</button>
       </form>
     </section>
+
+    <!-- 8. Feedback about the site -->
+    <section class="view page narrow" id="v-feedback" data-view="feedback" hidden>
+      <header class="page-head"><a class="round" href="#/" data-back aria-label="Назад"></a><h1>Обратна връзка</h1></header>
+      <p class="muted">Намерихте грешка в сайта, имате идея как да го подобрим или искате да ни оцените? Пишете ни – четем всичко.</p>
+      <form id="form-feedback" class="card fb-form" novalidate>
+        <div class="fb-types" role="radiogroup" aria-label="Вид">
+          <button type="button" role="radio" data-type="bug" aria-checked="true"><span data-icon="bug"></span><b>Грешка в сайта</b><small>Нещо не работи</small></button>
+          <button type="button" role="radio" data-type="idea" aria-checked="false"><span data-icon="idea"></span><b>Предложение</b><small>Идея за подобрение</small></button>
+          <button type="button" role="radio" data-type="rating" aria-checked="false"><span data-icon="star"></span><b>Оценка</b><small>Как ви харесва</small></button>
+        </div>
+        <fieldset class="fb-stars-wrap">
+          <legend id="fb-stars-label">Вашата оценка</legend>
+          <div class="fb-stars" id="fb-stars" role="radiogroup" aria-labelledby="fb-stars-label"></div>
+          <small class="muted" id="fb-stars-text"></small>
+        </fieldset>
+        <label><span id="fb-text-label">Какво не работи?</span>
+          <textarea name="text" rows="5" maxlength="3000" id="fb-text"></textarea>
+          <small class="muted" id="fb-text-hint">Опишете какво направихте и какво се случи. Ако можете – на коя страница и от какво устройство.</small></label>
+        <label id="fb-email-wrap"><span>Имейл <span class="muted">(по желание – ако искате да ви отговорим)</span></span>
+          <input name="email" type="email" autocomplete="email" inputmode="email" maxlength="120"></label>
+        <input name="website" class="hp" tabindex="-1" autocomplete="off" aria-hidden="true">
+        <p class="error" id="fb-error" role="alert"></p>
+        <button type="submit" class="btn primary big" id="fb-submit">Изпрати</button>
+      </form>
+      <div class="card fb-done" id="fb-done" hidden>
+        <span class="fb-done-ic" data-icon="check"></span>
+        <h2>Благодарим ви!</h2>
+        <p class="muted" id="fb-done-text">Получихме съобщението ви. Редакцията го чете и ще го вземе предвид.</p>
+        <div class="row2"><a class="btn ghost" href="#/">Към картата</a><button type="button" class="btn primary" id="fb-again">Още едно</button></div>
+      </div>
+    </section>
   </main>
 
   <!-- Phone bottom menu -->

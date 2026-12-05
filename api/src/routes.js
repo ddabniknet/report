@@ -4,12 +4,13 @@ import { HttpError } from './lib/errors.js';
 import { authRoutes } from './routes-auth.js';
 import { adminRoutes } from './routes-admin.js';
 import { communityRoutes } from './routes-community.js';
+import { feedbackRoutes } from './routes-feedback.js';
 import { award, levelOf, POINTS, shortName, userItemId } from './lib/loyalty.js';
 import { signalReceived } from './lib/notify.js';
 import { createItem, downloadPhoto, getItem, listItems, listUsers, updateFields, uploadPhoto } from './lib/graph.js';
 import { catalog, parseNewSignal, ValidationError } from './lib/validate.js';
 
-export const routes = [...authRoutes, ...adminRoutes, ...communityRoutes];
+export const routes = [...authRoutes, ...adminRoutes, ...communityRoutes, ...feedbackRoutes];
 
 const json = (status, body, extra = {}) => ({ status, jsonBody: body, headers: extra });
 

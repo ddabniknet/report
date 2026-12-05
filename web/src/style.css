@@ -317,10 +317,8 @@ details summary { cursor: pointer; font-weight: 800; padding: 8px 0; }
 /* ---------- Login ---------- */
 .login-options { display: flex; flex-direction: column; gap: 10px; }
 .login-option { min-height: 52px; border-radius: 14px; border: 1.5px solid var(--line-2); background: #fff; font: 800 15px var(--sans); display: flex; align-items: center; justify-content: center; gap: 10px; }
-.login-option.google::before, .login-option.facebook::before, .login-option.ms::before { content: ''; width: 20px; height: 20px; border-radius: 4px; flex: none; }
-.login-option.google::before { background: conic-gradient(#EA4335 0 25%, #FBBC05 0 50%, #34A853 0 75%, #4285F4 0); border-radius: 50%; }
-.login-option.facebook::before { background: #1877F2; border-radius: 50%; }
-.login-option.ms::before { background: linear-gradient(90deg, #F25022 50%, #7FBA00 50%) top / 100% 50% no-repeat, linear-gradient(90deg, #00A4EF 50%, #FFB900 50%) bottom / 100% 50% no-repeat; }
+.login-option .brand-logo { flex: none; }
+.login-option:hover { border-color: var(--ink); }
 #auth-social.none { display: none; }
 .divider { display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: 13px; margin: 6px 0 0; }
 .divider::before, .divider::after { content: ''; flex: 1; height: 1px; background: var(--line-2); }
@@ -389,3 +387,27 @@ body:not([data-view]) main.page h2 { margin-top: 18px; }
 /* The phone map has no room for it; the desktop side panel shows it below the list. */
 .map-aside > .site-foot { display: none; }
 @media (min-width: 900px) { .map-aside > .site-foot { display: flex; } }
+
+/* ---------- Feedback ---------- */
+.fb-form label { display: flex; flex-direction: column; gap: 6px; font-weight: 800; font-size: 14px; }
+.fb-form label .muted, .fb-form small { font-weight: 500; }
+.fb-types { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.fb-types button { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 14px 6px 12px; border-radius: 14px; border: 1.5px solid var(--line-2); background: #fff; font: inherit; color: var(--ink); text-align: center; cursor: pointer; }
+.fb-types button b { font-size: 14px; line-height: 1.2; }
+.fb-types button small { font-size: 12px; color: var(--muted); line-height: 1.25; }
+.fb-types button .ic { color: var(--muted); }
+.fb-types button[aria-checked="true"] { border-color: var(--green); background: var(--green-soft); box-shadow: 0 0 0 1px var(--green) inset; }
+.fb-types button[aria-checked="true"] .ic { color: var(--green); }
+.fb-stars-wrap { border: 0; margin: 0; padding: 0; display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.fb-stars-wrap legend { font-weight: 800; font-size: 14px; padding: 0; margin-bottom: 6px; text-align: center; width: 100%; }
+.fb-stars { display: flex; gap: 4px; }
+.fb-stars button { width: 52px; height: 52px; border: 0; background: none; border-radius: 12px; display: inline-flex; align-items: center; justify-content: center; color: #C9D3CD; cursor: pointer; }
+.fb-stars button .ic { stroke-width: 1.6; }
+.fb-stars button.on { color: var(--gold); }
+.fb-stars button.on .ic { fill: var(--gold); stroke: #D99A1E; }
+.fb-stars button:focus-visible { outline: 3px solid var(--ink); }
+.fb-done { align-items: center; text-align: center; padding: 28px 18px; }
+.fb-done h2 { margin: 0; }
+.fb-done-ic { width: 64px; height: 64px; border-radius: 50%; background: var(--green-soft); color: var(--green); display: inline-flex; align-items: center; justify-content: center; }
+.fb-done .row2 { justify-content: center; }
+@media (max-width: 380px) { .fb-types button small { display: none; } }

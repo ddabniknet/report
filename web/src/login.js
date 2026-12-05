@@ -2,6 +2,7 @@
 // password) and the Google / Facebook / Microsoft buttons the API has enabled.
 import { authConfig, emailLogin, forgotPassword, microsoftLogin, register, resetPassword, socialLogin, verifyEmail } from './auth.js';
 import { icon, fill } from './ui.js';
+import { loginLogo } from './brand.js';
 
 const $ = (s) => document.querySelector(s);
 const form = $('#form-auth');
@@ -50,7 +51,7 @@ function renderSocial() {
     const b = document.createElement('button');
     b.type = 'button';
     b.className = `login-option ${cls}`;
-    b.textContent = text;
+    b.append(loginLogo(cls), text);
     b.addEventListener('click', go);
     return b;
   });

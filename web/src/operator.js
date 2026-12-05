@@ -6,7 +6,7 @@ import './style.css';
 import './operator.css';
 import {
   adminDeleteSignal, adminHideComment, adminPhoto, adminSaveTemplate, adminDeleteTemplate, adminSignals, adminTemplates,
-  adminUpdateSignal, adminUpdateUser, adminUserBadge, adminUserHistory, adminUserPoints, adminUsers, fetchActivity,
+  adminUpdateSignal, adminUpdateUser, adminFeedback, adminUpdateFeedback, adminDeleteFeedback, adminUserBadge, adminUserHistory, adminUserPoints, adminUsers, fetchActivity,
 } from './api.js';
 import { currentUser, initAuth, logout } from './auth.js';
 import { catalog } from './config.js';
@@ -32,7 +32,7 @@ const FILTERS = [
 ];
 
 const st = {
-  me: null, signals: [], users: [], templates: [], view: 'signals', section: 'review', filter: 'all',
+  me: null, signals: [], users: [], templates: [], feedback: [], fbFilter: 'open', view: 'signals', section: 'review', filter: 'all',
   selected: new Set(), openId: null, openUser: null, swipeQueue: [], swipeIdx: 0,
 };
 const isAdmin = () => st.me?.role === 'admin';
@@ -63,6 +63,7 @@ function renderNav() {
     isAdmin() ? item('users', 'Потребители', 'users') : null,
     item('stats', 'Статистика', 'chart'),
     item('templates', 'Шаблони за отговор', 'chat'),
+    item('feedback', 'Обратна връзка', 'star', { count: st.feedback.filter((f) => !f.done).length || null, hot: true }),
   );
   const u = st.me;
   fill($('#op-me'), el('span', { class: 'avatar sm staff' }, initials(u.name)), el('span', { class: 'grow' }, el('strong', {}, u.name || u.email), el('br'), el('small', {}, ROLE_LABEL[u.role])),
@@ -78,6 +79,7 @@ function show(view) {
   if (view === 'users') loadUsers();
   if (view === 'stats') renderStats();
   if (view === 'templates') renderTemplates();
+  if (view === 'feedback') renderFeedback();
   if (view === 'swipe') startSwipe();
 }
 
@@ -616,6 +618,40 @@ function renderTemplates() {
   $('#tpl-new').onclick = () => $('#tpl-list').prepend(editor({}));
 }
 
+/* ---------- Feedback about the site ---------- */
+
+const FB_TYPE = { bug: ['Грешка', 'bug'], idea: ['Предложение', 'idea'], rating: ['Оценка', 'star'] };
+const FB_FILTERS = [['open', 'Нови', (f) => !f.done], ['bug', 'Грешки', (f) => f.type === 'bug'], ['idea', 'Предложения', (f) => f.type === 'idea'],
+  ['rating', 'Оценки', (f) => f.type === 'rating'], ['done', 'Прегледани', (f) => f.done], ['all', 'Всички', () => true]];
+
+async function loadFeedback() {
+  try { st.feedback = await adminFeedback(); } catch { st.feedback = []; }
+}
+function renderFeedback() {
+  const rated = st.feedback.filter((f) => f.rating);
+  $('#fb-avg').textContent = rated.length ? `Средна оценка ${(rated.reduce((a, f) => a + f.rating, 0) / rated.length).toFixed(1)} ★ от ${rated.length}` : '';
+  fill($('#fb-tabs'), FB_FILTERS.map(([k, label, test]) => el('button', {
+    type: 'button', class: 'op-tab', 'aria-pressed': String(st.fbFilter === k), onclick: () => { st.fbFilter = k; renderFeedback(); },
+  }, `${label} (${st.feedback.filter(test).length})`)));
+  const test = FB_FILTERS.find((f) => f[0] === st.fbFilter)[2];
+  const items = st.feedback.filter(test);
+  const act = async (fn, okText) => { try { await fn(); await loadFeedback(); renderFeedback(); renderNav(); toast(okText, 'success'); } catch (e) { toast(e.message, 'error'); } };
+  fill($('#fb-list'), items.length ? items.map((f) => {
+    const [label, ic] = FB_TYPE[f.type] || ['Друго', 'chat'];
+    return el('article', { class: `card fb-item${f.done ? ' done' : ''}` },
+      el('div', { class: 'row2' },
+        el('span', { class: `fb-kind ${f.type}` }, icon(ic, { size: 16 }), label, f.rating ? el('b', { class: 'fb-rate' }, '★'.repeat(f.rating) + '☆'.repeat(5 - f.rating)) : null),
+        el('small', { class: 'muted' }, fmtDateTime(f.at))),
+      f.text ? el('p', { class: 'fb-text' }, f.text) : el('p', { class: 'muted' }, 'Без текст.'),
+      el('div', { class: 'row2' },
+        el('small', { class: 'muted' }, f.contact ? (f.contact.includes('@') && !f.contact.includes(' ') ? el('a', { href: `mailto:${f.contact}` }, f.contact) : f.contact) : 'Анонимно'),
+        el('span', { class: 'fb-actions' },
+          el('button', { type: 'button', class: 'link bad', onclick: () => confirm('Да се изтрие ли записът?') && act(() => adminDeleteFeedback(f.id), 'Изтрит.') }, 'Изтрий'),
+          el('button', { type: 'button', class: `btn ${f.done ? 'ghost' : 'primary'} sm`, onclick: () => act(() => adminUpdateFeedback(f.id, !f.done), f.done ? 'Върнат в нови.' : 'Отбелязан като прегледан.') },
+            f.done ? 'Върни в нови' : 'Прегледано'))));
+  }) : el('p', { class: 'muted empty' }, 'Няма записи.'));
+}
+
 /* ---------- Start ---------- */
 
 async function loadSignals() {
@@ -636,7 +672,7 @@ async function loadSignals() {
   if (!['operator', 'admin'].includes(user.role)) return gate(`Профилът ${user.email || user.name} няма права на оператор. Администратор трябва да ви даде роля „Оператор“.`);
   st.me = { ...user, itemId: null };
   try {
-    await Promise.all([loadSignals(), loadTemplates()]);
+    await Promise.all([loadSignals(), loadTemplates(), loadFeedback()]);
   } catch (e) {
     return gate(e.message);
   }
